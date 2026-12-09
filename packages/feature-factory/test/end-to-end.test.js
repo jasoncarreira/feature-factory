@@ -2069,49 +2069,6 @@ describe("end to end — a merge is refused through the real CLI", () => {
       assert.deepEqual([runJson(committedCrash.runDir).slices[0].attempts,
         runJson(committedCrash.runDir).retry_extensions.length], [2, 1]);
     } finally { cleanupProject(committedCrash); }
-
-    const repairs = project("grant-all-exhausted-repair", { maxRetries: 1, verify: "true", sliceVerify: true,
-      paths: ["src/app/", "test/"], additionalSlices: [{
-        id: "merged-source", stack: "backend", paths: ["src/merged/"], depends_on: [], acceptance: ["AC2"], test_plan: [],
-      }] });
-    try {
-      const { head: startingHead, basePoint } = buildSlice(repairs.repo);
-      mkdirSync(join(repairs.repo, "test"), { recursive: true });
-      writeFileSync(join(repairs.repo, "test", "repair.test.js"), "// exhausted repair\n");
-      git(repairs.repo, "add", "test/repair.test.js");
-      git(repairs.repo, "commit", "-q", "-m", "exhausted repair");
-      const repairCommit = git(repairs.repo, "rev-parse", "HEAD");
-      const run = runJson(repairs.runDir), merged = run.slices.find((slice) => slice.id === "merged-source");
-      Object.assign(merged, { status: "merged", worktree: ".", branch: "feature", attempts: 1,
-        base_ref: basePoint, merge_commit: basePoint });
-      writeFileSync(join(repairs.runDir, "run.json"), `${JSON.stringify(run, null, 2)}
-`);
-      assert.equal(factory(repairs.repo, ["slice", RUN, "be-thing", "running", "--worktree", ".", "--branch", "slice", "--now", NOW(2)]).ok, true);
-      assert.equal(factory(repairs.repo, ["observe", RUN, "be-thing", "--worktree", ".", "--base", basePoint,
-        "--attempt", "1", "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(3)]).ok, true);
-      writeReview(repairs.runDir, "be-thing", repairCommit, { verdict: "REJECT" });
-      assert.equal(factory(repairs.repo, ["slice", RUN, "be-thing", "review", "--attempts", "1",
-        "--evidence-ref", "evidence/be-thing.json", "--review-ref", "reviews/be-thing.json", "--now", NOW(4)]).ok, true);
-      assert.equal(factory(repairs.repo, ["slice", RUN, "be-thing", "blocked", "--attempts", "1", "--now", NOW(5)]).ok, true);
-      const record = { record_id: `repair-${basePoint}-1`, introducing_merge: basePoint, attempt: 1,
-        starting_head: startingHead, trigger: { command: "true", timeout_ms: 900000 },
-        trigger_result: { observed: true, exit: 1 }, test_paths: ["test/repair.test.js"],
-        cause: "the integrated check exposed a distinct failure", property_outcome: "the property remains unchanged",
-        repair_commit: repairCommit, post_repair_result: { observed: true, exit: 1 }, status: "exhausted" };
-      mkdirSync(join(repairs.runDir, "artifacts"), { recursive: true });
-      writeFileSync(join(repairs.runDir, "artifacts", "post-merge-repairs.md"),
-        `${JSON.stringify({ version: 1, records: [record] }, null, 2)}
-`);
-      assert.equal(factory(repairs.repo, ["terminal", RUN, "needs-human", "--reason", "blocked-after-retries", "--now", NOW(6)]).ok, true);
-      publishParkSnapshot(repairs);
-      assert.equal(factory(repairs.repo, ["lock", RUN, "claim", "--session", "operator", "--branch", "feature"]).ok, true);
-      const before = readFileSync(join(repairs.runDir, "run.json"), "utf8");
-      const refused = factory(repairs.repo, ["grant-retry", RUN, "be-thing", "--scope", "all",
-        "--reason", "would move the global ceiling", "--session", "operator", "--now", NOW(7)]);
-      assert.equal(refused.ok, false);
-      assert.match(refused.stderr, /--scope all refuses an exhausted post-merge repair bound to the current run-wide limit/u);
-      assert.equal(readFileSync(join(repairs.runDir, "run.json"), "utf8"), before);
-    } finally { cleanupProject(repairs); }
   });
 
   it("governs manifests through seeded ownership while .gitignore stays privileged", () => {
@@ -2164,8 +2121,8 @@ describe("end to end — a merge is refused through the real CLI", () => {
     // recorded slice merges — opencode had walked a direct privileged commit through here —
     // and it was reverted: `base_ref` is immutable, so refusing the merge permanently
     // strands the slice and the run produces no PR. Destroying a shipped feature to enforce
-    // a lane check is the wrong trade, and SKILL.md's NO-GO remediation explicitly permits
-    // fixing test-only problems directly in the integration branch.
+    // a lane check is the wrong trade, and a recorded base sync moves the integration branch
+    // outside any slice too.
     //
     // So a direct commit moves the base here on purpose: that shape must merge. What must
     // fail is unreviewed content inside the *merge*, which the next test covers.
@@ -2206,7 +2163,7 @@ describe("end to end — a merge is refused through the real CLI", () => {
         "top-level `needs-human` through the common procedure with the diagnosis below.", // no unreviewed slice block
         "Never narrow the ratified command",                          // the false green this invites
         "a false green wearing evidence's",                            // named, because it already happened
-        "Step 5's NO-GO repair owns it",                              // where the repair actually lives
+        "Step 5's remediation route owns it",                        // where the repair actually lives
         "escalate the smallest decision",                             // anything outside this case
       ]) {
         assert.notEqual(step4.indexOf(required), -1, `Step 4 must state the honest outcome: ${required}`);

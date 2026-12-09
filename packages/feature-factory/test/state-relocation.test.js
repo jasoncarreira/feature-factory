@@ -107,10 +107,7 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
     "a `terminal_result` unchanged from the one this invocation began with",
     "binds `SESSION_ID` to the actual stable host-adapter identity",
     "never require session-ID inequality",
-    ".factory/$R/artifacts/post-merge-repairs.md",
     "never fall back to fetching one when a command is not found",
-    "Status is exactly `planned`, `committed`, `verified`, `failed`, `exhausted`, or `needs-human`",
-    "--repository-verify --repo \"$RUN_REPO\"",
   ]) assert.ok(skill.includes(fragment), `state-relocation contract is missing: ${fragment}`);
 
   const commands = documentedFactoryCommands(skill);
@@ -172,12 +169,12 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
   const classificationPolicy = stepFour.slice(stepFour.indexOf("Classify it into exactly four outcomes:"), stepFour.indexOf("Determine `INTRODUCING_MERGE`"));
   assert.match(classificationPolicy, /- `green`: exact run, subject, current head, and unchanged `verify` command binding, observed integer\s+exit zero, and `review_ready: true`\.[\s\S]*- `failed`: the same exact binding with an observed nonzero integer exit, or observed zero that is not\s+review-ready[\s\S]*- `unavailable`: the same exact binding with canonical `observed: false`, `exit: null`, and\s+`skipped_reason: null`\.[\s\S]*- `unknown`: missing, unreadable, malformed, foreign, stale-head, wrong-command, missing-field, or\s+internally inconsistent evidence[\s\S]*`unavailable` is the only replay-eligible class/u,
     "the closed classifier must bind all four outcomes, including exact provenance and the canonical unavailable tuple");
-  assert.match(classificationPolicy, /Only matching `unavailable` evidence, no active\s+repair record, a freshly verified exact integration worktree on the recorded feature branch, current\s+integration `HEAD` equal to that row's immutable merge SHA, and a freshly observable clean tree authorize\s+replay/u,
+  assert.match(classificationPolicy, /Only matching `unavailable` evidence, a freshly verified exact integration worktree on the recorded feature branch, current\s+integration `HEAD` equal to that row's immutable merge SHA, and a freshly observable clean tree authorize\s+replay/u,
     "same-SHA replay must require every fresh safety proof");
   assert.match(classificationPolicy, /Unsafe verification evidence parks top-level needs-human; explicit resume must replay the existing reconciliation path\.[\s\S]*Clean, unchanged second-unavailable\s+exhaustion is the sole nonterminal exception/u,
     "unsafe and untrusted outcomes must remain durably terminal while clean exhaustion stays nonterminal");
-  const repairPolicy = stepFour.slice(stepFour.indexOf("### Post-merge finding routing and repair journal"), stepFour.indexOf("**Ownership disclosure.**"));
-  const exhaustionPolicy = stepFour.slice(stepFour.indexOf("### Orderly repository-verification exhaustion"), stepFour.indexOf("### Post-merge finding routing and repair journal"));
+  const repairPolicy = stepFour.slice(stepFour.indexOf("### Post-merge finding routing"), stepFour.indexOf("**Ownership disclosure.**"));
+  const exhaustionPolicy = stepFour.slice(stepFour.indexOf("### Orderly repository-verification exhaustion"), stepFour.indexOf("### Post-merge finding routing"));
   const exhausted = exhaustionPolicy.indexOf("Outcome: repository-verify-exhausted");
   const quiesceTasks = exhaustionPolicy.indexOf("Await every in-flight specialist task");
   const quiesceHeartbeats = exhaustionPolicy.indexOf("Stop\nscheduling heartbeats and await every heartbeat already in flight");
@@ -192,55 +189,10 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
   assert.ok(restartGuards >= 0 && restartGuards < restartClaim && restartClaim < restartOwnership && restartOwnership < restartReplay,
     "a later invocation must repeat normal guards and verify a new claim before same-SHA reconciliation");
   assert.match(exhaustionPolicy, /value may equal or differ from the prior invocation's value/u);
-  assert.ok(stepFour.includes("A validated active repair record supplies it only after it\nequals exactly one merged row and is an ancestor of that record's Starting head"),
-    "an active repair must prove unique introducing-merge identity and ancestry");
-  const fieldSentence = /Each record contains ([^.]+)\./u.exec(repairPolicy)?.[1] ?? "";
-  assert.deepEqual([...fieldSentence.matchAll(/`([^`]+)`/gu)].map((match) => match[1]), [
-    "Introducing merge", "Attempt", "Starting head", "Trigger result", "Test paths", "Cause",
-    "Property outcome", "Repair commit", "Post-repair result", "Status",
-  ], "the repair journal must retain every exact field");
-  const statusSentence = /Status is exactly ([^.]+)\./u.exec(repairPolicy)?.[1] ?? "";
-  assert.deepEqual([...statusSentence.matchAll(/`([^`]+)`/gu)].map((match) => match[1]), [
-    "planned", "committed", "verified", "failed", "exhausted", "needs-human",
-  ]);
-  assert.ok(repairPolicy.includes("This repair record is not the run envelope, and envelope resume does not clear that status."));
-  for (const fragment of [
-    "attempts are ordered, contiguous, duplicate- and gap-free\n`1..N`",
-    "`N <= max_retries`; globally at most one record is active (`planned` or `committed`)",
-    "Immutable fields from the first `planned` write are record ID, introducing merge, attempt, Starting\nhead, trigger snapshot, trigger result, paths, and cause",
-    "Starting head is exact HEAD at planning and\nmust descend from the introducing merge",
-    "separate single-parent commit whose parent is Starting head",
-    "nonempty diff is exactly the sorted test paths, which changes tests only, and which is current\nHEAD when recorded",
-  ]) assert.ok(repairPolicy.includes(fragment), `repair invariant is missing: ${fragment}`);
-  for (const fragment of [
-    "This contract applies only to new version-1 records.",
-    "version-1 journal is canonical UTF-8 JSON with no BOM",
-    "The complete status-conditioned shape is:",
-    "is identity and ancestry proof only, never the re-verification execution target.",
-    "operator-only recovery action by instruction, not identity, role, session, or authority enforcement.",
-    "requires exactly the run ID and exact canonical record ID; its only optional flags are `--repo`, `--now`, and `--json`.",
-    "Every direct entry of `.factory/$R/evidence/` whose basename starts `repair-reverification.` belongs to",
-    "Marker attempts are contiguous `1..N`.",
-    "Marker publication linearizes begin; final evidence publication linearizes finish; a marker-only tail always requires manual resolution.",
-    "Gate 3 and publication perform only\nsynchronous lock-free validation",
-  ]) assert.ok(repairPolicy.includes(fragment), `version-1 repair contract is missing: ${fragment}`);
-  const transitionSentence = /Allowed transitions are ([\s\S]*?)\nFinal records/u.exec(repairPolicy)?.[1] ?? "";
-  assert.deepEqual([...transitionSentence.matchAll(/`([^`]+ → [^`]+)`/gu)].map((match) => match[1]), [
-    "planned → committed|needs-human",
-    "committed → verified|failed|exhausted|needs-human",
-    "failed → exhausted",
-  ], "the repair journal must admit only the approved transitions");
-  assert.ok(repairPolicy.includes("Envelope resume does not clear or alter these repair transitions."));
-  assert.ok(repairPolicy.includes('Only the explicit `factory reverify-repair "$R" "$REPAIR_RECORD_ID" --repo "$RUN_REPO"` may derive effective `verified` from this repair-record needs-human; the physical row stays frozen, and resume and reconciliation never execute or clear it.'));
-  for (const [state, outcomes] of [
-    ["planned", ["tree is clean", "`HEAD === Starting head`", "same known trigger", "resume edits without rerunning verify", "Otherwise terminalize"]],
-    ["committed", ["valid repair head and diff plus green evidence becomes `verified`", "known failed evidence becomes\n`failed` or `exhausted`", "unknown evidence or any mismatch terminalizes"]],
-    ["failed", ["matching\nrepair head and known failed evidence creates the next contiguous attempt when allowed", "otherwise it\nbecomes `exhausted`", "mismatch, green, or unknown terminalizes"]],
-    ["verified", ["permits progression only when\nit is latest for that introducing merge and canonical evidence is green at current HEAD", "reconcile any\nnearer recorded merge independently"]],
-    ["exhausted", ["`exhausted` and every unresolved repair record always block", "envelope resume does not clear either"]],
-  ]) {
-    for (const outcome of outcomes) assert.ok(repairPolicy.includes(outcome), `${state} resume outcome is missing: ${outcome}`);
-  }
+  // Nothing is fixed on the integration branch itself: every post-merge finding that needs a change is a
+  // reviewed remediation slice, so no hand-written repair journal or re-verification command remains.
+  assert.ok(repairPolicy.includes("Nothing is repaired on the integration branch itself."), "post-merge findings must route through a reviewed slice");
+  assert.doesNotMatch(skill, /post-merge-repairs|reverify-repair|repair-reverification/u, "the retired repair journal must be gone");
   const sliceObservation = stepFour.indexOf('$ factory observe "$R" "$SLICE_ID"');
   for (const binding of [
     "SLICE_WORKTREE = RECORDED_SLICE.worktree",
@@ -275,18 +227,8 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
     assert.ok(integrationProbes[index] < observation, "recorded feature branch verification must precede integration observation");
   });
   const gateThree = stepFive.slice(stepFive.indexOf("### Gate 3 — Pre-PR"));
-  for (const fragment of [
-    "first validate `.factory/$R/artifacts/post-merge-repairs.md`",
-    "complete journal, ancestry, separate repair commit, transition, resume, attempt-bound,\none-active-record, evidence inventory, and latest-effective-verified/current-head rules",
-    "A Gate 3 repair-record needs-human remains blocked until the complete inventory proves its canonical first passing re-verification; Gate 3 never executes or clears re-verification.",
-    "`## Post-merge test-only repairs` section",
-    "summarizes every journal record in order",
-    "property outcome and every\nproperty loss",
-    "No attempt, outcome, or\nproperty loss may be omitted",
-    "Publication accepts a repair-record needs-human only through its first canonical pass-derived effective `verified`, with the separate repair commit supplying current-head repository-test proof; resume and reconciliation never execute or clear it.",
-  ]) assert.ok(gateThree.includes(fragment), `Gate 3 repair summary is missing: ${fragment}`);
-  assert.ok(gateThree.indexOf("first validate `.factory/$R/artifacts/post-merge-repairs.md`") < gateThree.indexOf('factory gate "$R" pre_pr pending --artifact gates/pre_pr.md'),
-    "repair history must be validated and summarized before Gate 3 presentation");
+  assert.match(gateThree, /- repository-test proof against that same head: `evidence\/test-verifier\.json`, belonging to this run\s+and recording tests observed to exit zero\./u,
+    "Gate 3 must require ordinary test-verifier evidence at the current head");
 
   const resumeSection = skill.slice(skill.indexOf("### Resume or collision"), skill.indexOf("### Fresh sandbox request"));
   const parsedRunBinding = resumeSection.indexOf("bind it as `parsedRun`");

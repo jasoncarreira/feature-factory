@@ -454,19 +454,9 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
   // project had set. The contract now states no limit, and the assertion pins that it states none.
   assert.equal(gateThree.includes("/ 4500"), false, "Gate 3 must not carry a ceiling from this repository");
   ordered(gateThree, [
-    "Before every Gate 3 presentation",
-    "first validate `.factory/$R/artifacts/post-merge-repairs.md`",
-    "Then write or refresh `.factory/$R/gates/pre_pr.md`",
-    "`## Post-merge test-only repairs` section",
+    "Write or refresh `.factory/$R/gates/pre_pr.md`",
     'factory gate "$R" pre_pr pending --artifact gates/pre_pr.md',
-  ], "Gate 3 repair validation and summary");
-  for (const fragment of [
-    "summarizes every journal record in order",
-    "introducing\nmerge, attempt, Starting head, trigger result, sorted test paths, cause, property outcome and every\nproperty loss, repair commit, post-repair result, and final or active status",
-    "No attempt, outcome, or\nproperty loss may be omitted or collapsed into only the latest result",
-    "A Gate 3 repair-record needs-human remains blocked until the complete inventory proves its canonical first passing re-verification; Gate 3 never executes or clears re-verification.",
-    "Publication accepts a repair-record needs-human only through its first canonical pass-derived effective `verified`, with the separate repair commit supplying current-head repository-test proof; resume and reconciliation never execute or clear it.",
-  ]) required(gateThree, fragment, "Gate 3 repair attempt/property-loss summary");
+  ], "Gate 3 artifact before presentation");
   ordered(publication, [
     'factory status "$R" --json --repo "$RUN_REPO"',
     'git -C "$O" show-ref --verify --quiet "refs/heads/$FEATURE_BRANCH"',
@@ -556,11 +546,7 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
   assert.doesNotMatch(effectiveProof, /factory terminal|factory lock|needs-human/u);
   assert.throws(() => required(publication.replace(distinctRefusal, ""), distinctRefusal, "Step 6 refusal lifecycle"),
     /Step 6 refusal lifecycle contract is missing/u);
-  for (const fragment of [
-    "## Post-merge test-only repairs",
-    "include every attempt",
-    "This publication repair-record needs-human remains blocked until Step 6 and `factory pr` independently revalidate its first canonical pass and unchanged inventory; neither path executes or clears re-verification.",
-  ]) required(publication, fragment, "post-merge repair disclosure");
+  assert.doesNotMatch(publication, /post-merge-repairs|repair-record/u, "publication carries no retired repair journal");
   assert.doesNotMatch(publication, /git -C "\$RUN_REPO" (?:config|remote get-url)/u);
   required(summary, "guarded sandbox-removal", "Step 7 exclusion");
   required(summary, "Only after all ref and archive verification succeeds", "Step 7 guard");

@@ -141,7 +141,7 @@ The entries have these execution contracts:
 | entry | input and return contract | failure meaning | status |
 | --- | --- | --- | --- |
 | `bootstrap` | The exact string runs unchanged with `shell: true`, cwd exactly the selected sandbox, inherited environment and stdin, and child stdout and stderr both routed to CLI stderr. Each attempt gets the independent configured timeout or `900000` millisecond default. | Clean numeric zero succeeds. Tracked-state observation failure outranks named dirty worktree/index paths, which outrank unavailable or nonzero exit. | CLI-owned once during fresh init after clone, containment, and PR-base observation but before manifest publication, and again on every explicit resume while parked. No retry. |
-| `verify` | The unchanged string runs as an ordinary shell command in the exact recorded integration-worktree cwd with inherited environment and stdio; no structured stdin or factory payload. Each attempt gets the full configured timeout. Stdout and stderr are visible, informational, and unparsed rather than captured or persisted. | Numeric child exit status is authoritative. Zero succeeds; non-zero means repository verification failed; no numeric status is unavailable. | Invoked after each newly recorded merge with at most two executions per merge or replay invocation. Direct committed test-only repair observation remains one execution. |
+| `verify` | The unchanged string runs as an ordinary shell command in the exact recorded integration-worktree cwd with inherited environment and stdio; no structured stdin or factory payload. Each attempt gets the full configured timeout. Stdout and stderr are visible, informational, and unparsed rather than captured or persisted. | Numeric child exit status is authoritative. Zero succeeds; non-zero means repository verification failed; no numeric status is unavailable. | Invoked after each newly recorded merge with at most two executions per merge or replay invocation. |
 | `publish` | Optional candidate string run as one shell step in `RUN_REPO`, with no stdin or positional arguments and inherited environment plus exact `PR_BASE`, `FEATURE_BRANCH`, `PR_DRAFT`, `PR_TITLE`, and absolute `PR_BODY_FILE`. The last nonempty stdout line must be an absolute HTTPS URL. | Zero plus that URL is recordable; every other result is indeterminate and parks with exact reason `selected publishing command outcome indeterminate; re-observe whether the pull request exists before retry`, without fallback or `factory pr`. | Selected only by the Step 6 environment/file/default precedence; when selected, replaces only `gh pr create` after the factory-owned exact push and post-push identity guard. |
 | `publishing_identity` | No runtime input; read the value `status` reports for the run | Exact case-sensitive string compared with the observed login | Absent at init refuses before any sandbox exists; mismatch or unobservable identity parks the run | Active at the three guards; only a manifest written before 0.8.0 can report `null` and skip them. |
 
@@ -214,14 +214,12 @@ observation leaves the merged slice, its merge commit, its evidence, and its rev
 the driver before it consults or activates the next wave. It never reopens, re-seeds, or re-dispatches
 the merged slice.
 
-Production defects are not repaired on the integration branch and terminalize `needs-human`.
-Repair-journal exhaustion, dirty or moved replay safety failures, invalid config, unobservable state, and
-malformed, stale, foreign, wrong-command, missing-field, or internally inconsistent evidence do the same.
+Defects are not repaired on the integration branch: a qualifying one opens a remediation slice, and
+any other terminalizes `needs-human`. Dirty or moved replay safety failures, invalid config, unobservable
+state, and malformed, stale, foreign, wrong-command, missing-field, or internally inconsistent evidence do the same.
 Clean, unchanged second-unavailable repository verification is explicitly excluded: it follows the
-nonterminal exhausted/release contract below. A confirmed test-only finding may change test files only,
-never production or privileged paths; it uses a separate commit, preserves the tested property or
-records its loss, is bounded by `max_retries`, and is disclosed in the PR body. Only changed bytes from
-such a committed repair authorize another repository verification.
+nonterminal exhausted/release contract below. Only a merged remediation slice or a recorded base sync
+changes the head that a repository verification runs against again.
 
 Canonical evidence has exactly four classifications. `green` has exact run, `test-verifier` subject,
 current merged head, and unchanged `verify` command binding, observed integer exit zero, and
@@ -231,14 +229,12 @@ that is not review-ready. `unavailable` has that exact binding and canonical `ob
 wrong-command, missing-field, or internally inconsistent evidence is `unknown`. Only `unavailable` may
 execute again; failed and unknown evidence never does.
 
-On a first unavailable merge result, replay requires no active repair and the CLI freshly proves the
+On a first unavailable merge result, replay freshly proves the
 exact integration worktree on the recorded feature branch, unchanged recorded merge SHA at `HEAD`, and a
 clean tree before one retry. Dirty, moved, unobservable, malformed, stale, foreign, wrong-command, or
 inconsistent state never executes. Each attempt receives the full timeout; there is no aggregate timer,
 third attempt, output capture, fallback, partial suite, or persistent counter. The timeout and retry are
-verify-only: resolver, slice observation, and Gate 3 remain unchanged. The same configured timeout
-applies to the one direct repository observation after a committed test-only repair without changing
-repair-journal retry policy.
+verify-only: resolver, slice observation, and Gate 3 remain unchanged.
 
 After two clean, unchanged unavailable executions, the current merge/replay CLI invocation and enclosing
 driver invocation terminate, but the irreversible `factory terminal` transition does not run. Durable
@@ -804,8 +800,8 @@ the cases that route refuses: a fix that needs paths no merged slice owns, a run
 or a finding raised once Gate 3 is open.
 
 Integrated acceptance runs after the last slice merges, and it can find a defect whose fix touches
-production source. The factory will not fix that itself: post-merge repair is test-only, and a merged
-slice is never dispatched again. Both rules protect one guarantee — every production line reached the
+production source. The factory will not fix that on the integration branch: a merged slice is never
+dispatched again, and the fix goes through a remediation slice when it qualifies. Both rules protect one guarantee — every production line reached the
 branch through a reviewed slice — and repairing production on the integration branch would break it. So
 the run parks `needs-human` with the defect named, and hands you the decision rather than taking it.
 

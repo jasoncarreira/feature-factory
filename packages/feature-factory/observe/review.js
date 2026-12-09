@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isAbsolute, sep } from "node:path";
 import { deriveReviewReady, EVIDENCE_DIR, EVIDENCE_KEYS, evidenceRef, git, observeAncestry } from "./index.js";
-import { assertRepairPublicationReady } from "./repair-record.js";
 import { GATE_NAMES, TERMINAL_STATUSES, VALIDATOR_VERDICTS } from "../state/schema.js";
 
 export const REVIEW_KEYS = Object.freeze([
@@ -259,7 +258,7 @@ function pathsChanged(worktree, from, to, options) {
 //
 // `observeHead` is injected so this module does not need to know how a worktree is
 // resolved; it returns the integration branch's currently observed commit, or null.
-export function assertPublicationReady({ runDir, state, runId, repo, observeHead }) {
+export function assertPublicationReady({ runDir, state, runId, observeHead }) {
   const refuse = (message) => { throw new Error(`this run is not publishable: ${message}`); };
 
   if (state.status === "needs-human") {
@@ -316,14 +315,6 @@ export function assertPublicationReady({ runDir, state, runId, repo, observeHead
   if (verifier && verifier.status !== "accepted") {
     refuse(`test-verifier is ${verifier.status} at attempt ${verifier.attempts}; accept its resolved revision before publishing`);
   }
-
-  let repair;
-  try {
-    repair = assertRepairPublicationReady({ runDir, state, runId, repo, head });
-  } catch (error) {
-    refuse(error.message);
-  }
-  if (repair.tested === head) return { head, tested: repair.tested };
 
   // The test-verifier stage, required by evidence rather than by having been mentioned.
   // Read at its canonical path, not through a ref in run.json: a ref is a value the

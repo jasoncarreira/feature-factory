@@ -212,11 +212,10 @@ If `.factory.json` is absent, intake still declares no resolver and recognizes o
 init and resume perform no bootstrap; after a recorded merge, absence silently preserves the previous merge response and progression, with no
 repository command, evidence write, or new output. A post-record verification failure does not roll back
 or rewrite the merged row or its slice evidence and review. It stops before the next wave. Production
-defects, repair-journal exhaustion, dirty or moved replay safety failures, invalid config, unobservable
+defects outside the remediation route, dirty or moved replay safety failures, invalid config, unobservable
 state, and malformed, stale, foreign, wrong-command, missing-field, or internally inconsistent evidence
 route to durable `needs-human`. Clean, unchanged second-unavailable repository verification does not: it
-uses the nonterminal exhausted/release contract below. A confirmed test-only finding may use only the
-bounded test-file repair path, a separate commit, and a fresh repository verification.
+uses the nonterminal exhausted/release contract below.
 
 Canonical evidence has four closed classifications. `green` has exact run, `test-verifier` subject,
 current merged head, and unchanged `verify` command binding, observed integer exit zero, and
@@ -224,7 +223,7 @@ current merged head, and unchanged `verify` command binding, observed integer ex
 that is not review-ready. `unavailable` has that exact binding and canonical `observed: false`,
 `exit: null`, and `skipped_reason: null`. Everything missing, unreadable, malformed, foreign, stale-head,
 wrong-command, missing-field, or internally inconsistent is `unknown`. Only `unavailable` may execute
-again. A later driver invocation may replay the exact same-SHA merge command only with no active repair,
+again. A later driver invocation may replay the exact same-SHA merge command only with
 a freshly verified exact integration worktree on the recorded feature branch, the immutable merge SHA
 still at `HEAD`, and a freshly observed clean tree. Green and failed results are reused, while unknown
 evidence remains non-executing and routes to `needs-human`. The merged slice is never reopened,
@@ -384,8 +383,7 @@ While parked, status and lock qualification remain available, but every effectfu
 slice, observe, validator, terminal-rewrite, and PR command refuses before effects. Without configured
 bootstrap, resume changes only `status` and `updated_at`; with it, resume also records paired
 `bootstrap_command` and `bootstrap_exit` under byte- and owner-bound publication. A resumed recorded merge replays the existing
-clean-head and retry-safety checks before progression, and unresolved repair-journal records remain
-publication blockers. An unfixed cause may park the run again with the same reason.
+clean-head and retry-safety checks before progression. An unfixed cause may park the run again with the same reason.
 
 `handoff` moves a reviewer's requirement that a slice cannot meet from its base to a later, unmerged slice
 that can. It runs on a running or parked run, and an autonomous driver uses it without parking. The receiver's
