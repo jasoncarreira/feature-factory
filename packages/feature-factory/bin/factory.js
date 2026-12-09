@@ -17,8 +17,6 @@ import { buildEvidence, deriveReviewReady, EVIDENCE_KEYS, LOG_FIELDS, evidenceRe
 import { identityReason, observeIdentity } from "../observe/identity.js";
 import { assertPublicationReady, assertReviewBinding, isApproving, observeMergeProof, readEvidence, readReview, readValidatorReview, undeliveredHandoffs } from "../observe/review.js";
 import { readRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
-import { reverifyRepair } from "../observe/repair-reverification.js";
-import { readRepairState } from "../observe/repair-record.js";
 import { archiveReviewAttempt, publishAttemptArchive, qualifyAttemptArchive } from "../state/review-archive.js";
 import { hasRetryGrantTransaction, prepareRetryGrantTransaction, reconcileRetryGrantTransaction } from "../state/retry-grant-transaction.js";
 import { writeProtectedFileAtomic, writeProtectedJsonAtomic } from "../core/atomic-write.js";
@@ -59,7 +57,6 @@ export const COMMANDS = Object.freeze({
   observe: Object.freeze(["--repo", "--worktree", "--base", "--attempt", "--test-cmd", "--repository-verify", "--claim", "--status", "--blocked-reason", "--now", "--json"]),
   validator: Object.freeze(["--repo", "--report", "--now", "--json"]),
   pr: Object.freeze(["--repo", "--url", "--now", "--json"]),
-  "reverify-repair": Object.freeze(["--repo", "--now", "--json"]),
   "effective-push": Object.freeze([]),
   identity: Object.freeze(["--repo", "--json"]),
   remediate: Object.freeze(["--repo", "--finding", "--path", "--reason", "--session", "--now", "--json"]),
@@ -98,7 +95,7 @@ export async function run(argv) {
     return withRunJsonLock(live, async () => { assertNoRetryGrantTransaction(repo, runId, command); return handler(positional, flags); },
       { nonExpiring: true });
   }
-  if (["resume", "observe", "reverify-repair"].includes(command)) { assertNoRetryGrantTransaction(repo, runId, command); return handler(positional, flags); }
+  if (["resume", "observe"].includes(command)) { assertNoRetryGrantTransaction(repo, runId, command); return handler(positional, flags); }
   if (typeof runId === "string" && /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/u.test(runId)
     && existsSync(join(repo, CONTROL_PLANE, runId, "run.json"))) {
     return withRunJsonLock(join(repo, CONTROL_PLANE, runId), async () => {
@@ -670,19 +667,6 @@ const HANDLERS = {
   restore: dispatchRestore,
   snapshot: async (positional, flags) => emit(flags, await dispatchSnapshot(positional, flags)),
 
-  async ["reverify-repair"](positional, flags) {
-    if (positional.length !== 2) throw new CliError("factory reverify-repair requires exactly <run-id> <repair-record-id>");
-    const [runId, recordId] = positional;
-    if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/u.test(runId)) throw new CliError("factory reverify-repair requires a canonical <run-id>");
-    const record = /^repair-([0-9a-f]{40})-([1-9][0-9]*)$/u.exec(recordId);
-    if (!record || !Number.isSafeInteger(Number(record[2]))) throw new CliError("factory reverify-repair requires a canonical <repair-record-id>");
-    if (flags.repo !== undefined && (typeof flags.repo !== "string" || !flags.repo.trim())) throw new CliError("--repo must be a non-empty string");
-    const at = stamp(flags);
-    const repo = resolve(flags.repo ?? process.cwd());
-    const runDir = runDirFor(flags, runId);
-    return emit(flags, await reverifyRepair({ repo, runDir, runId, recordId, at, beforeWrite: () => assertNoRetryGrantTransaction(repo, runId, "reverify-repair") }));
-  },
-
   "effective-push"(positional) {
     enforceEffectivePushTarget(positional);
     return null;
@@ -1104,8 +1088,6 @@ const HANDLERS = {
     if (flags.scope === "all") {
       const otherBlocked = current.slices.filter((slice) => slice.id !== sliceId && slice.status === "blocked");
       if (otherBlocked.length) throw new CliError(`grant-retry --scope all refuses while other slices are blocked: ${otherBlocked.map((slice) => slice.id).join(", ")}`);
-      const repairs = readRepairState({ runDir, state: current, runId, repo });
-      if (repairs.records.some((record) => record.status === "exhausted")) throw new CliError("grant-retry --scope all refuses an exhausted post-merge repair bound to the current run-wide limit");
     }
     const reviewArchive = qualifyAttemptArchive(runDir, qualified.slice.review_ref, `slice '${sliceId}' review`);
     const evidenceArchive = qualifyAttemptArchive(runDir, qualified.slice.evidence_ref, `slice '${sliceId}' evidence`);
@@ -1128,12 +1110,6 @@ const HANDLERS = {
       if (!observedReviewArchive.exists || observedReviewArchive.archive !== reviewArchive.archive
         || !observedEvidenceArchive.exists || observedEvidenceArchive.archive !== evidenceArchive.archive) {
         throw new CliError(`slice '${sliceId}' qualified attempt archives changed before grant-retry commit`);
-      }
-      if (flags.scope === "all") {
-        const repairs = readRepairState({ runDir, state: current, runId, repo });
-        if (repairs.records.some((record) => record.status === "exhausted")) {
-          throw new CliError("grant-retry --scope all refuses an exhausted post-merge repair bound to the current run-wide limit");
-        }
       }
     };
     const mode = flags.scope === "all" ? "grant-retry-all" : "grant-retry-slice";
@@ -2208,7 +2184,6 @@ function usage() {
   factory remediate <run-id> --finding REF --path PATH [--path PATH ...] --reason TEXT --session ID [--now ISO]
   factory grant-remediation <run-id> --reason TEXT --session ID [--now ISO]   (operator, parked run: one more remediation)
   factory override-validator <run-id> --reason TEXT --session ID [--now ISO]  (operator, parked run: publish the NO-GO's head)
-  factory reverify-repair <run-id> <repair-record-id> [--repo PATH] [--now ISO] [--json]
   factory lock <run-id> <claim|steal|release> --session ID [--ttl-ms N]
   factory heartbeat <run-id> --session ID
   factory gate <run-id> <${GATE_NAMES.join("|")}> <${GATE_STATUSES.join("|")}> [--artifact REF]

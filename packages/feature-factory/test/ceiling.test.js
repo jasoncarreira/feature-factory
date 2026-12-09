@@ -29,7 +29,7 @@ const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // one parked amendment command that changes only an unmerged slice's ownership and history.
 const CLI_COMMANDS = [
   "init", "status", "amend-paths", "resume", "grant-retry", "restore", "snapshot", "decide", "lock", "heartbeat", "gate", "step", "terminal",
-  "slices-seed", "slice", "observe", "validator", "pr", "reverify-repair", "effective-push", "identity", "remediate", "sync-base",
+  "slices-seed", "slice", "observe", "validator", "pr", "effective-push", "identity", "remediate", "sync-base",
   // 0.11.0: one audited move of a reviewer's requirement to a later, unmerged slice.
   "handoff",
   // 0.12.1: two operator acts on a parked run past its in-band routes (mimirbot epic 3): one more remediation,
@@ -134,7 +134,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     assert.deepEqual(COMMANDS["amend-paths"], ["--repo", "--add", "--reason", "--session", "--now", "--json"]);
     assert.deepEqual(COMMANDS.handoff, ["--repo", "--item", "--reason", "--session", "--now", "--json"]);
     for (const command of ["grant-remediation", "override-validator"]) assert.deepEqual(COMMANDS[command], ["--repo", "--reason", "--session", "--now", "--json"], command);
-    assert.deepEqual(COMMANDS["reverify-repair"], ["--repo", "--now", "--json"]);
+    assert.equal(COMMANDS["reverify-repair"], undefined, "the retired repair journal command is gone");
     assert.deepEqual(COMMANDS["effective-push"], []);
     assert.deepEqual(MODES, ["interactive", "headless", "autonomous"]);
 
@@ -350,7 +350,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     assert.deepEqual(unknown, [], "the skill documents a command or flag the CLI does not accept");
     const cliSource = readFileSync(join(pkg, "bin", "factory.js"), "utf8");
     assert.ok(cliSource.indexOf("  factory amend-paths <run-id>") < cliSource.indexOf("  factory resume <run-id>"));
-    assert.ok(cliSource.includes("  factory reverify-repair <run-id> <repair-record-id> [--repo PATH] [--now ISO] [--json]"));
+    assert.ok(!cliSource.includes("reverify-repair"));
     const initPublicationSource = readFileSync(join(pkg, "bin", "init-publication.js"), "utf8");
     const readme = readFileSync(resolve(pkg, "..", "..", "README.md"), "utf8");
     assert.ok(COMMANDS.init.includes("--pr-base"));
@@ -380,15 +380,15 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     // #372, instruction half: the driver must hand the verify failure to the builder, and a post-merge production
     // defect must not promise a resume the workflow cannot perform.
     assert.ok(markdown.includes("test failure) to the builder with the rejection, because otherwise the retry cannot see what to fix."), "the driver must pass slice verify output to the builder");
-    assert.ok(markdown.includes("There is no in-band resume for it: production source is never repaired on the integration branch"),
+    assert.ok(markdown.includes("There is no in-band resume for it: nothing is repaired on the integration branch itself"),
       "a post-merge production defect must not promise an in-band resume");
     assert.ok(!markdown.includes("after the external fix, explicitly resume the intact run"), "the old resume promise must be gone");
     // #344, instruction half: when a driver may open a remediation, and that its reviewer bounds it to the finding.
     assert.ok(markdown.includes("In `autonomous` or `headless` mode open it directly. In `interactive` mode present the finding and the"),
       "the workflow must say which modes open a remediation without asking");
-    // Instruction: the test-only repair journal needs a failing verify, so a review-found test gap with a green
-    // verify had no route (baleyg #64: a vector test that never called the production ID function).
-    assert.ok(markdown.includes("no failing result to record there; it comes here, as a remediation slice whose paths are test files."),
+    // Instruction: a review-found test gap with a green verify needs a route too (baleyg #64: a vector test that
+    // never called the production ID function), and with the repair journal retired it is the same remediation.
+    assert.ok(markdown.includes("claims to cover, comes here too, as a remediation slice whose paths are test files."),
       "a review-found test-only gap must route to a remediation slice");
     // #381, instruction half: the persisted output is only useful if the reviewer and test-verifier read it.
     assert.ok(markdown.includes("`exit` is not 0, read `tail` or the log at `log_path` and give the failing part (the lint, format, or"),
@@ -1414,7 +1414,10 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     // `sh` would run the same executable.
     // 6719 -> 6745: `.factory.json` `verify_unavailable_exit` (a verify that could not run spends no attempt and takes
     // the unavailable path after a merge) and `verify_scope: "integration"` (one verify, once every slice is merged).
-    assert.equal(total, 6745, "verify can run on CI: 6745 production lines");
+    // 6745 -> 6240: the post-merge test-only repair journal and `factory reverify-repair` are retired. No run in 87
+    // across combine, trellis and mimirbot ever wrote a journal; remediation slices carry every post-merge fix
+    // through review instead. `observe/repair-record.js` and `observe/repair-reverification.js` go with it.
+    assert.equal(total, 6240, "repair journal retired: 6240 production lines");
     // **How this number may move.** An operator authorization recorded in the issue body, written before the
     // run starts, permits the raise to land in the same change as the work it serves. The requirement was never
     // that a raise occupy its own pull request -- separation was a proxy for deliberateness, and the issue body
@@ -1498,6 +1501,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     // inside a site — seven corrupted inventories, three non-canonical timestamps, six disqualifying
     // records — and only genuinely different shapes earned a site. That path carried 469 production lines
     // and no executable coverage when review caught it, which is the growth this budget exists to permit.
-    assert.equal(count, 93, `the approved catalogue has exactly 93 call sites; found ${count}`);
+    // 93 -> 88: the five repair re-verification sites go with the retired journal.
+    assert.equal(count, 88, `the approved catalogue has exactly 88 call sites; found ${count}`);
   });
 });

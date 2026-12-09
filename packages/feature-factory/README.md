@@ -183,11 +183,10 @@ If `.factory.json` is absent, intake declares no resolver and init and resume pe
 a recorded merge the factory silently returns its previous response with no repository command,
 evidence write, or new output. A post-record
 failure leaves the merged row and its slice evidence and review unchanged and stops before the next wave.
-Production defects, repair exhaustion, dirty or moved safety failures, invalid config, and malformed,
+Production defects outside the remediation route, dirty or moved safety failures, invalid config, and malformed,
 stale, foreign, wrong-command, missing-field, or inconsistent evidence terminalize `needs-human`; clean,
 unchanged second-unavailable repository verification instead follows the nonterminal exhausted/release
-contract below. Only a confirmed test-only finding can use the bounded test-file-only repair path, with a
-separate commit and fresh repository verification.
+contract below.
 
 Canonical evidence has exactly four classifications. `green` has exact run, `test-verifier` subject,
 current merged head, and unchanged `verify` command binding, observed integer exit zero, and
@@ -195,7 +194,7 @@ current merged head, and unchanged `verify` command binding, observed integer ex
 zero that is not review-ready. `unavailable` has that exact binding and `observed: false`, `exit: null`,
 and `skipped_reason: null`. Missing, unreadable, malformed, foreign, stale-head, wrong-command,
 missing-field, or internally inconsistent evidence is `unknown`. Only `unavailable` is replay-eligible.
-A later invocation may replay the exact same-SHA merge only with no active repair, a freshly verified
+A later invocation may replay the exact same-SHA merge only with a freshly verified
 exact integration worktree on the recorded feature branch, the immutable merge SHA still at `HEAD`, and
 a freshly observed clean tree. Green and failed evidence is reused; unknown evidence never executes. The
 merged slice is never reopened, re-seeded, re-observed, remerged, or re-dispatched.
@@ -255,8 +254,7 @@ remain available for ordered qualification. Every other effectful command refuse
 resume. Without configured bootstrap, resume changes only `status` and `updated_at`. With configured
 bootstrap, it also records the paired command and result under the bound transition described above.
 Both paths preserve the original terminal reason and all progress. A resumed recorded merge still traverses the existing clean-head, retry-safety, evidence, and
-repository-verification path. An unresolved repair-journal record is separate and remains
-publication-blocking. If the cause was not fixed, the run may park again with the same reason.
+repository-verification path. If the cause was not fixed, the run may park again with the same reason.
 
 The optional amendment runs while the status remains `needs-human`, after fresh exact owner
 verification and before resume. It appends repository-relative, nonprivileged paths in request order and
@@ -270,7 +268,7 @@ A parked slice that exhausted its effective limit can be reopened for one more a
 `factory grant-retry <run-id> <slice-id> --scope slice|all [--max-retries N] --reason <text> --session <id> --repo <sandbox>`;
 `--max-retries` (with `all` only) sets the new run-wide limit in one call instead of raising it by one.
 Slice scope raises only the target's additive allowance. All scope raises `max_retries` for pending later
-waves too, but refuses when another slice is blocked or an exhausted post-merge repair record exists. Both
+waves too, but refuses when another slice is blocked. Both
 scopes reopen only the named slice after exact owner, snapshot, REJECT, evidence, base, current clean head,
 and immutable attempt archives. A legacy run missing one prepares it without granting, then requires a
 fresh snapshot and a second grant invocation. Exhaustion parks with reason `blocked-after-retries` rather

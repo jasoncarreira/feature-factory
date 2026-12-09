@@ -124,18 +124,11 @@ const NEEDS_HUMAN_PROSE = [
   ["unsafe-retry", "An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.", "unsafe retry is restart-ineligible forever"],
   ["moved-head", "A moved integration head parks top-level needs-human; restore provenance before explicit factory resume and safety replay.", "a moved head requires hand-finishing"],
   ["replay-safety", "Top-level needs-human remains parked while replay safety is false; explicit resume does not bypass the same safety check.", "needs-human can never be restarted"],
-  ["production-defect", "any other production defect parks top-level needs-human. There is no in-band resume for it: production source is never repaired on the integration branch", "a production defect requires a new run"],
-  ["repair-status", "Status is exactly `planned`, `committed`, `verified`, `failed`, `exhausted`, or `needs-human`.", "envelope resume clears this repair-record"],
-  ["repair-planned-transition", "`planned → committed|needs-human`", "factory resume resolves the repair-record"],
-  ["repair-committed-transition", "`committed → verified|failed|exhausted|needs-human`", "factory resume resolves the repair-record"],
-  ["repair-guard", "Only the explicit `factory reverify-repair \"$R\" \"$REPAIR_RECORD_ID\" --repo \"$RUN_REPO\"` may derive effective `verified` from this repair-record needs-human; the physical row stays frozen, and resume and reconciliation never execute or clear it.", "resume and reconciliation may clear it"],
+  ["production-defect", "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself", "a production defect requires a new run"],
   ["path-amendment", "park `needs-human` with that diagnosis; only the verified owner may use the optional", "resume silently widens ownership"],
   ["retry-exhaustion-park", "enters the common parked-stop procedure as top-level `needs-human`; retry exhaustion never terminalizes the", "retry exhaustion is never resumable"],
   ["generic-stop", "Use terminal needs-human only to park a running envelope; use explicit factory resume after the cause is fixed.", "terminal needs-human is a final outcome"],
   ["generic-retention", "A top-level needs-human sandbox stays retained while parked and continues only after explicit factory resume.", "retained needs-human cannot continue"],
-  ["gate-three-repair", "A Gate 3 repair-record needs-human remains blocked until the complete inventory proves its canonical first passing re-verification; Gate 3 never executes or clears re-verification.", "Gate 3 executes re-verification"],
-  ["publication-repair", "Publication accepts a repair-record needs-human only through its first canonical pass-derived effective `verified`, with the separate repair commit supplying current-head repository-test proof; resume and reconciliation never execute or clear it.", "resume makes this repair publishable"],
-  ["publication-record", "This publication repair-record needs-human remains blocked until Step 6 and `factory pr` independently revalidate its first canonical pass and unchanged inventory; neither path executes or clears re-verification.", "factory pr executes re-verification"],
   ["handoff", "Completed handoff remains final, while top-level needs-human is parked and requires explicit factory resume.", "needs-human is excluded from resume"],
   ["autonomous-failure", "Autonomous gate failure parks top-level needs-human; quiesce and unlock before a later explicit factory resume.", "autonomous gate failure is final"],
   // The satisfiability check's park. `forbidden` is the drift that matters: an unsatisfiable brief
@@ -1650,23 +1643,22 @@ const CLAIMS = [
       assert.match(prose, /uses its own non-empty resolver stdout unchanged as `ISSUE_PAYLOAD`, requires exact equality between its\nderived `R` and the adapter-provided expected canonical ID before its first `factory` command/u);
       assert.match(prose, /configured exit-zero, zero-byte result may therefore classify a bare integer as ordinary prose/u);
       for (const postMergeClaim of [
-        "any other production defect parks top-level needs-human. There is no in-band resume for it: production source is never repaired on the integration branch",
+        "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
         "`unavailable` is the only replay-eligible class",
         "exact run, subject, current head, and unchanged `verify` command binding",
         "canonical `observed: false`, `exit: null`, and\n  `skipped_reason: null`",
-        "Only matching `unavailable` evidence, no active\nrepair record",
+        "Only matching `unavailable` evidence, a freshly verified",
         "freshly verified exact integration worktree on the recorded feature branch",
         "do not replay again from that driver invocation after the CLI has\nexhausted its two attempts",
         "Unsafe verification evidence parks top-level needs-human; explicit resume must replay the existing reconciliation path.",
         "merged-slice evidence and review\nremain preserved",
-        "Apart from the safe matching-unavailable replay above, a configured command may run again\nonly after a committed test-only repair or a recorded base sync changes HEAD",
-        "include every attempt under\n`## Post-merge test-only repairs`",
+        "Apart from the safe matching-unavailable replay above, a configured command may run again\nonly after a remediation slice merges or a recorded base sync changes HEAD",
       ]) assert.ok(prose.includes(postMergeClaim), `post-merge policy is missing: ${postMergeClaim}`);
       const retryExtensionClaims = [
         'factory grant-retry "$R" "$SLICE_ID" --scope slice --reason "$EXTENSION_REASON" --session "$SESSION_ID" --repo "$RUN_REPO"',
         'factory grant-retry "$R" "$SLICE_ID" --scope all [--max-retries "$N"] --reason "$EXTENSION_REASON" --session "$SESSION_ID" --repo "$RUN_REPO"',
         "`slice` raises only that slice's additive allowance by one. `all` raises the run-wide default, including",
-        "every pending later wave, but still reopens only `SLICE_ID`; it refuses while another slice is blocked or an",
+        "every pending later wave, but still reopens only `SLICE_ID`; it refuses while another slice is blocked.",
         "`all` raises by one unless `--max-retries N` sets the new run-wide limit",
         "Choose `N` for the whole remaining plan: once granted, later",
         "an archive gets a preparation-only refusal: publish the changed plane and invoke the grant again.",
@@ -1711,10 +1703,6 @@ const CLAIMS = [
       id: "post-merge-unavailable-is-the-only-replay-class",
       fragment: "`unavailable` is the only replay-eligible class.",
     },
-    {
-      id: "post-merge-repair-disclosure",
-      fragment: "include every attempt under\n`## Post-merge test-only repairs`",
-    },
   ].map(({ id, fragment }) => ({
     id, file: "WORKFLOW.md", fragment, expect: "allowed", matches: /"run_id": "app-1"/u,
     act(repo) {
@@ -1730,7 +1718,7 @@ const CLAIMS = [
     matches: /"status": "running"[\s\S]*"lock": "absent"[\s\S]*"terminal_result": null/u,
     act(repo) {
       const prose = readFileSync(join(pkg, "WORKFLOW.md"), "utf8");
-      const policy = prose.slice(prose.indexOf("### Orderly repository-verification exhaustion"), prose.indexOf("### Post-merge finding routing and repair journal"));
+      const policy = prose.slice(prose.indexOf("### Orderly repository-verification exhaustion"), prose.indexOf("### Post-merge finding routing"));
       assert.match(policy, /terminalize means terminate the current `factory slice … merged` CLI invocation and\s+its enclosing run-driver invocation[\s\S]*does not mean the irreversible\s+factory terminal transition/u);
       assert.match(policy, /Await every in-flight specialist task[\s\S]*Stop\s+scheduling heartbeats and await every heartbeat already in flight[\s\S]*factory lock "\$R" release --session "\$SESSION_ID" --repo "\$RUN_REPO"[\s\S]*factory status "\$R" --json --repo "\$RUN_REPO"[\s\S]*Outcome: repository-verify-exhausted/u);
       const initialized = initFresh(repo, [RUN, "--branch", "work", "--now", NOW]);
@@ -1763,7 +1751,7 @@ const CLAIMS = [
     matches: /"lock": "(?:held|stale)"[\s\S]*"lock_session": "session-a"/u,
     act(repo) {
       const prose = readFileSync(join(pkg, "WORKFLOW.md"), "utf8");
-      const policy = prose.slice(prose.indexOf("A later driver invocation repeats normal run selection"), prose.indexOf("### Post-merge finding routing and repair journal"));
+      const policy = prose.slice(prose.indexOf("A later driver invocation repeats normal run selection"), prose.indexOf("### Post-merge finding routing"));
       assert.match(policy, /binds `SESSION_ID` to the actual stable host-adapter identity[\s\S]*factory lock "\$R" claim --session "\$SESSION_ID" --repo "\$RUN_REPO"[\s\S]*reports that exact session as owner[\s\S]*Only then may it perform same-SHA reconciliation/u);
       const initialized = initFresh(repo, [RUN, "--branch", "work", "--now", NOW]);
       assert.equal(factory(initialized.repository, ["lock", RUN, "claim", "--session", "session-a", "--now", NOW]).ok, true);
@@ -1775,7 +1763,7 @@ const CLAIMS = [
   {
     id: "post-merge-production-defect-terminalizes",
     file: "WORKFLOW.md",
-    fragment: "any other production defect parks top-level needs-human. There is no in-band resume for it: production source is never repaired on the integration branch",
+    fragment: "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
     expect: "allowed",
     matches: /"status": "needs-human"[\s\S]*factory config entry 'verify'[\s\S]*\.factory\.json verify suite[\s\S]*"next": "gate:story"/u,
     act(repo) {
