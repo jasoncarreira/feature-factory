@@ -5,7 +5,7 @@ description: >
   scope boundaries, and a suggested repository classification — as a DRAFT only. Use this
   only when the work has NO existing ticket and the engineer wants one written. It
   never creates or edits an external ticket itself; the orchestrator creates the ticket after the
-  engineer approves at the story gate. For work that already has an issue, the orchestrator writes the story itself.
+  engineer approves at the story gate. For work that already has an issue or a ticket key, the orchestrator writes the story itself.
 model: opus
 effort: high
 role: story
