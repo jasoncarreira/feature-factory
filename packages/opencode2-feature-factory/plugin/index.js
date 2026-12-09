@@ -1,7 +1,7 @@
 // OpenCode 2.0 integration for feature-factory. Read-only toward run state, by contract.
 //
 // The plugin registers the workflow with the host and writes nothing: the `/feature` command, the
-// `feature` skill, the orchestrator and the eleven specialists, a context tool, and the background tool.
+// `feature` skill, the orchestrator and the ten specialists, a context tool, and the background tool.
 // Every run state change goes through the `factory` CLI, driven by the agents this registers.
 //
 // A plain `{ id, setup }` object rather than `Plugin.define(...)`: in 2.0 `define` returns its argument,

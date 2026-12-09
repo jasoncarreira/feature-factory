@@ -81,7 +81,7 @@ describe("Claude Code plugin contract", () => {
       ["agents", /^AGENTS=\$\{CLAUDE_PLUGIN_ROOT\}\/agents$/mu],
       ["session", /^SESSION_ID=claude-code:\$\{CLAUDE_SESSION_ID\}$/mu],
       ["unsubstituted refusal", /contain no unsubstituted `\$\{`/u],
-      ["namespaced dispatch", /`subagent_type: "feature-factory:story-reader"`/u],
+      ["namespaced dispatch", /`subagent_type: "feature-factory:story-writer"`/u],
       ["foreground dispatch", /Never set `run_in_background`/u],
       ["parallel wave", /every Agent call of the wave in one message/u],
       ["no generic agents", /never to `general-purpose`, `Explore`/u],

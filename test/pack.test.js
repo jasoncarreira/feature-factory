@@ -62,7 +62,7 @@ const SKILL_CONTRACTS = [
   ["bootstrap exclusions preserve established consumers", (text) => /immediately before every configured `verify` execution in the tree that verify runs in[\s\S]*Never invoked by the resolver, effective push, publication, or a replay that reuses recorded verify evidence/u.test(text), "Never invoked by the resolver, effective push, publication, or a replay that reuses recorded verify evidence."],
   ["resolve uses an ordinary shell in the repository root", (text) => /configured string unchanged as one ordinary shell step, with exact cwd `O`, the inherited\s+environment plus `FACTORY_INPUT`/u.test(text)],
   ["empty stdout means not recognized", (text) => /Exit zero with exactly zero stdout bytes means the resolver did not recognize an issue reference/u.test(text)],
-  ["stdout is the unchanged payload with a canonical run id, a title and a body", (text) => /stdout itself is `ISSUE_PAYLOAD`[\s\S]*canonical top-level string `run_id`, a non-empty string `title`, and a string `body`[\s\S]*exact same stdout bytes unchanged to `story-reader`/u.test(text)],
+  ["stdout is the unchanged payload with a canonical run id, a title and a body", (text) => /stdout itself is `ISSUE_PAYLOAD`[\s\S]*canonical top-level string `run_id`, a non-empty string `title`, and a string `body`[\s\S]*same stdout bytes unchanged as `ISSUE_PAYLOAD`: you write the Gate 1 story from it yourself/u.test(text)],
   ["the payload shape is validated before anything is dispatched", (text) => /Validate `run_id`, `title`, and `body` — presence and type — before binding `R`/u.test(text)],
   ["an absent config declares no resolver at all", (text) => /An absent `\$O\/\.factory\.json` means this repository declares no resolver/u.test(text)],
   ["no tracker grammar or fetch command ships in the skill", (text) => !/\bgh\s+(?:repo|issue)\b/u.test(text)],
@@ -324,7 +324,7 @@ describe("what actually ships", () => {
       assert.equal(factory.files.includes("skills/feature/SKILL.md"), false,
         "the host-neutral factory must not ship a platform skill");
       const agents = factory.files.filter((file) => file.startsWith("agents/"));
-      assert.equal(agents.length, 11, `feature-factory must ship all eleven agents, packed ${agents.length}`);
+      assert.equal(agents.length, 10, `feature-factory must ship all ten agents, packed ${agents.length}`);
       for (const [name, { files }] of [["feature-factory", factory], ["opencode-feature-factory", opencode], ["prime-agent-feature-factory", prime], ["opencode2-feature-factory", opencode2], ["claude-code-feature-factory", claudeCode]]) {
         assert.deepEqual(files.filter((file) => file.startsWith(".factory/")), [],
           `${name} must not package operator-owned .factory content`);
@@ -376,7 +376,7 @@ describe("what actually ships", () => {
         "agents/work-reviewer.md", "vendor/feature-factory/bin/factory.js", "vendor/feature-factory/WORKFLOW.md", "vendor/feature-factory/package.json", "README.md", "LICENSE"]) {
         assert.ok(claudeCode.files.includes(required), `claude-code-feature-factory must ship ${required}`);
       }
-      assert.equal(claudeCode.files.filter((file) => file.startsWith("agents/")).length, 11, "the plugin must register all eleven agents");
+      assert.equal(claudeCode.files.filter((file) => file.startsWith("agents/")).length, 10, "the plugin must register all ten agents");
       assert.ok(!claudeCode.files.some((file) => file.startsWith("bin/")), "a plugin bin/ directory is put on the Bash PATH");
       assert.ok(!prime.files.some((file) => file.startsWith("extensions/")), "Prime 0.10 loads no extensions; none may ship");
       // The host loads the built bundle and does not transform JSX, so shipping source instead of

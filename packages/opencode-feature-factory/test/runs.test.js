@@ -1154,14 +1154,14 @@ describe("registering the workflow with the host", () => {
         assert.match(cfg.skills.paths[0], /feature-factory\/skills$/u);
         const expectedAgents = [
           "backend-builder", "codebase-researcher", "design-interpreter", "frontend-builder",
-          "implementation-validator", "spec-writer", "story-reader", "story-writer",
+          "implementation-validator", "spec-writer", "story-writer",
           "test-verifier", "work-decomposer", "work-reviewer",
         ].sort();
         assert.deepEqual(Object.keys(cfg.agent)
           .filter((name) => !["feature-factory", "run-orchestrator"].includes(name)).sort(), expectedAgents);
         assert.equal(Object.hasOwn(cfg.agent, "feature-factory"), true);
         assert.equal(Object.hasOwn(cfg.agent, "run-orchestrator"), true);
-        assert.equal(Object.keys(cfg.agent).length, 13);
+        assert.equal(Object.keys(cfg.agent).length, 12);
 
         const api = {
           state: { path: { directory: root, worktree: root } },
@@ -1184,13 +1184,13 @@ describe("registering the workflow with the host", () => {
 
   const CONTROLLED_PERMISSION_KEYS = ["edit", "bash", "webfetch", "task"];
   const CHILD_TASK_TARGETS = Object.freeze([
-    "story-reader", "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
+    "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
     "work-decomposer", "work-reviewer", "test-verifier", "implementation-validator",
     "backend-builder", "frontend-builder",
   ]);
   const RUN_ORCHESTRATOR_TARGET_POLICY = [
     "For this OpenCode background driver, the host's flat `task: \"allow\"` makes the task tool available but does not enforce target names.",
-    `The exact eleven-target list and its exclusions are prompt/skill policy: dispatch only these eleven specialists: ${CHILD_TASK_TARGETS.map((name) => `\`${name}\``).join(", ")}.`,
+    `The exact ten-target list and its exclusions are prompt/skill policy: dispatch only these ten specialists: ${CHILD_TASK_TARGETS.map((name) => `\`${name}\``).join(", ")}.`,
     "This child must not dispatch itself, `feature-factory`, another `run-orchestrator`, or any arbitrary project-owned agent. It may observe builders it dispatched; builders never observe themselves.",
   ].join(" ");
   const FACTORY_PERMISSION_POLICY = {
@@ -1200,7 +1200,6 @@ describe("registering the workflow with the host", () => {
     "frontend-builder": ["allow", "allow", "deny", "deny"],
     "implementation-validator": ["deny", "allow", "deny", "deny"],
     "spec-writer": ["deny", "deny", "deny", "deny"],
-    "story-reader": ["deny", "deny", "deny", "deny"],
     "story-writer": ["deny", "deny", "deny", "deny"],
     "test-verifier": ["allow", "allow", "deny", "deny"],
     "work-decomposer": ["deny", "allow", "deny", "deny"],
@@ -1385,7 +1384,7 @@ describe("registering the workflow with the host", () => {
       "continue only from `status.next`/`nextAction`",
       "never initialize another path, invent isolation, create another orchestration layer, or hand-write `run.json`",
       "flat `task: \"allow\"` makes the task tool available but does not enforce target names",
-      "exact eleven-target list and its exclusions are prompt/skill policy",
+      "exact ten-target list and its exclusions are prompt/skill policy",
       "This child must not dispatch itself, `feature-factory`, another `run-orchestrator`, or any arbitrary project-owned agent",
       "It may observe builders it dispatched; builders never observe themselves",
       "In `interactive`, perform the orderly pending-gate park",
@@ -1718,9 +1717,9 @@ describe("registering the workflow with the host", () => {
       assert.ok(cfg.agent[name], `${name} must be registered, or a task call for it fails`);
     }
     const registered = registerAgents({ agent: {} });
-    assert.deepEqual(registered.sort(), shipped.sort(), "only the eleven packaged specialists are returned");
-    assert.equal(registered.length, 11);
-    assert.equal(Object.keys(cfg.agent).length, shipped.length + 2, "eleven specialists plus both run drivers");
+    assert.deepEqual(registered.sort(), shipped.sort(), "only the ten packaged specialists are returned");
+    assert.equal(registered.length, 10);
+    assert.equal(Object.keys(cfg.agent).length, shipped.length + 2, "ten specialists plus both run drivers");
     assert.deepEqual(Object.keys(cfg.agent).sort(), ["feature-factory", "run-orchestrator", ...shipped].sort());
   });
 
@@ -1786,7 +1785,7 @@ describe("registering the workflow with the host", () => {
 
     const globalOnly = await configured({ profile: { model: "only/global", variant: "only-global-variant" } });
     assert.deepEqual(
-      { model: globalOnly.agent["story-reader"].model, variant: globalOnly.agent["story-reader"].variant },
+      { model: globalOnly.agent["story-writer"].model, variant: globalOnly.agent["story-writer"].variant },
       { model: "only/global", variant: "only-global-variant" },
     );
 
@@ -1812,7 +1811,7 @@ describe("registering the workflow with the host", () => {
     // The agent knows how hard its own job is; a profile may still override it.
     const bare = await configured();
     assert.equal(bare.agent["spec-writer"].variant, "xhigh", "spec-writer declares xhigh");
-    assert.equal(bare.agent["story-reader"].variant, "low", "story-reader declares low");
+    assert.equal(bare.agent["codebase-researcher"].variant, "medium", "codebase-researcher declares medium");
     assert.equal(bare.agent["spec-writer"].model, undefined, "and no model is invented");
 
     const overridden = await configured({ profiles: { planning: { variant: "medium" } } });

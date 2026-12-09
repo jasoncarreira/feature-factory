@@ -10,7 +10,7 @@ It has two plugins:
 - **The server plugin** registers the workflow with the host and writes nothing:
   - the `/feature` command;
   - the `feature` skill;
-  - the `feature-factory` orchestrator, the `run-orchestrator` background driver, and the factory's eleven
+  - the `feature-factory` orchestrator, the `run-orchestrator` background driver, and the factory's ten
     specialists;
   - a `feature_factory_context` tool that reports the calling session's id;
   - a `feature_background` tool that starts a run in its own background session and routes gate answers to
@@ -66,7 +66,7 @@ Each agent's `permissions` are derived from what it declares, and a project can'
   `implementation-validator` can't change the code they judge.
 - No specialist can dispatch a subagent.
 - No agent can read outside the workspace (`external_directory: deny`).
-- The two drivers can dispatch exactly the eleven specialists. OpenCode 2.0 enforces that list, because a
+- The two drivers can dispatch exactly the ten specialists. OpenCode 2.0 enforces that list, because a
   `subagent` rule's resource is the target agent's id.
 
 The plugin's `profiles` and `profile` options set models, as in the 1.x adapter:

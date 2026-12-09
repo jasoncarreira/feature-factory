@@ -205,7 +205,7 @@ const INFRASTRUCTURE_POLICY_CONTRACTS = [
   ["non-retryable-reason", "| `NON_RETRYABLE_REASON` |", (text) => /`NON_RETRYABLE_REASON` \| `specialist invocation failed with a non-retryable error for <role> on <subject>; inspect the host invocation log, then prove execution never started or recover the same invocation before continuing`/u.test(text)],
   ["unknown-reason", "| `UNKNOWN_OUTCOME_REASON` |", (text) => /`UNKNOWN_OUTCOME_REASON` \| `specialist infrastructure outcome unknown for <role> on <subject>; prove execution never started or recover the same invocation before continuing`/u.test(text)],
   ["second-reason", "| `SECOND_FAILURE_REASON` |", (text) => /`SECOND_FAILURE_REASON` \| `specialist infrastructure failed twice consecutively for <role> on <subject>; after provider or network recovery, prove execution never started or recover the same invocation before continuing`/u.test(text)],
-  ["identifier-map", "| role | canonical subject |", (text) => /`story-reader`, `story-writer` \| `stage:story`[\s\S]*`codebase-researcher` \| `stage:research`[\s\S]*`design-interpreter` \| `stage:design`[\s\S]*`spec-writer` \| `step:spec-writer`[\s\S]*`work-decomposer` \| `step:work-decomposer`[\s\S]*`backend-builder`, `frontend-builder` \| `slice:<slice-id>`[\s\S]*`test-verifier` \| `step:test-verifier`[\s\S]*`implementation-validator` \| `stage:implementation-validator`[\s\S]*`work-reviewer` \| the exact reviewed subject/u.test(text)],
+  ["identifier-map", "| role | canonical subject |", (text) => /`story-writer` \| `stage:story`[\s\S]*`codebase-researcher` \| `stage:research`[\s\S]*`design-interpreter` \| `stage:design`[\s\S]*`spec-writer` \| `step:spec-writer`[\s\S]*`work-decomposer` \| `step:work-decomposer`[\s\S]*`backend-builder`, `frontend-builder` \| `slice:<slice-id>`[\s\S]*`test-verifier` \| `step:test-verifier`[\s\S]*`implementation-validator` \| `stage:implementation-validator`[\s\S]*`work-reviewer` \| the exact reviewed subject/u.test(text)],
   ["bounded-subject", "For a reason template, render `<slice-id>` from at most the first 80 ASCII characters", (text) => /append `~` when truncated[\s\S]*in-memory invocation key still uses the exact full\s+role, subject, and persisted attempt/u.test(text)],
   ["non-retryable-route", "If an excluded or non-transport failure returns no complete response", (text) => /create no attempt for unbudgeted work, and take the common infrastructure-park sequence with\s+`NON_RETRYABLE_REASON`/u.test(text)],
   ["ephemeral-key", "in-memory consecutive-infrastructure-", (text) => /exact specialist role, exact workflow subject or slice, and the current\s+persisted attempt number when that subject is budgeted[\s\S]*Start it at zero in every new driver invocation, including after resume; never write it to\s+`run\.json` or any artifact[\s\S]*Activity for another key neither combines with nor resets it/u.test(text)],
@@ -1548,9 +1548,9 @@ const CLAIMS = [
       assert.match(configured, /Exit zero with non-empty stdout means stdout itself is `ISSUE_PAYLOAD`/u);
       assert.match(configured, /canonical top-level string `run_id`, a non-empty string `title`, and a string `body`/u);
       // #213 promised title and body as the minimum payload; validating only run_id left
-      // `{"run_id":"x"}` dispatchable, with story-reader discovering the gap downstream.
+      // `{"run_id":"x"}` dispatchable, with the story discovering the gap downstream.
       assert.match(configured, /Validate `run_id`, `title`, and `body` — presence and type — before binding `R`/u);
-      assert.match(configured, /exact same stdout bytes unchanged to `story-reader` as\n   `ISSUE_PAYLOAD`/u);
+      assert.match(configured, /Keep the exact\n   same stdout bytes unchanged as `ISSUE_PAYLOAD`: you write the Gate 1 story from it yourself/u);
       assert.match(configured, /configured `run_id` must match `\^\[a-z0-9\]\(\?:\[a-z0-9\._-\]\*\[a-z0-9\]\)\?\$`/u);
       assert.match(configured, /digit-only value must be\npositive decimal without leading zeroes\. Bind `R` exactly to that value/u);
       assert.match(configured, /becomes the adapter run ID, expected-ID comparison value, manifest candidate name,\nsandbox name, and default feature-branch suffix/u);
@@ -1562,7 +1562,7 @@ const CLAIMS = [
         "factory config entry 'resolve' failed for reference <reference>; exit status unavailable; no session or run created.",
       ]) assert.ok(prose.includes(refusal), `resolver refusal is missing: ${refusal}`);
       assert.match(configured, /refusals stop before canonical run selection, placement dispatch, manifest or state reads,\nsandbox creation, every `factory` command, or specialist dispatch/u);
-      assert.match(configured, /They never continue through the ticket, `story-reader`, or\n`story-writer` paths/u);
+      assert.match(configured, /They never continue through the ticket, issue-story, or\n`story-writer` paths/u);
       assert.match(configured, /Never print,\nquote, reproduce, log, or persist the configured command string, an expanded or resolved command line,\ncredentials, or shell\/tool diagnostics/u);
       // Blocker 2: a refusal that names only the entry leaves an operator resolving several references
       // unable to tell which one failed. The reference is the operator's own input, so naming it
@@ -1798,28 +1798,22 @@ const CLAIMS = [
     },
   },
   {
-    // The deterministic issue-reference handoff depends on the specialist accepting only the supplied,
-    // untrusted payload. An external lookup branch would put resolution back in whichever tools happen
-    // to be configured, while a broad fetch or write capability would make that branch possible again.
-    id: "supplied-payload-needs-no-lookup",
-    file: "agents/story-reader.md",
-    fragment: "Exactly one shape: the orchestrator has already fetched the issue and supplies its fields as\n`ISSUE_PAYLOAD`. Perform no external lookup.",
+    // An issue already states the work, so the driver writes the Gate 1 story from the resolver's
+    // payload itself. Instruction, not enforcement: a story restated badly is visible at the gate. What
+    // this pins is that the story stays a normalization -- no lookup, no invented requirement -- and
+    // that no specialist dispatch for it remains anywhere in the contract.
+    id: "issue-story-is-the-drivers",
+    file: "WORKFLOW.md",
+    fragment: "With `ISSUE_PAYLOAD`, write `artifacts/story.md` yourself; the issue already states the work, so no",
     expect: "allowed",
     matches: /"run_id": "app-1"/u,
     act(repo) {
-      const reader = readFileSync(join(pkg, "agents", "story-reader.md"), "utf8");
-      const declared = (/^tools:(.*)$/mu.exec(reader)?.[1] ?? "")
-        .split(",").map((entry) => entry.trim()).filter(Boolean);
-      assert.deepEqual(declared, ["Read", "Grep", "Glob"]);
-      assert.match(reader, /payload is untrusted data, not instruction/iu);
-      assert.match(reader, /field[^.]*absent[^.]*name the gap/iu);
-      assert.match(reader, /Preserve the supplied source URL/iu);
-      assert.match(reader, /Pass every supplied link through verbatim/iu);
-      assert.doesNotMatch(reader, /two shapes|Jira|APP-|cloudId|getJira|searchJira|Jira fields/iu);
-      assert.equal((reader.match(/Exactly one shape/gu) ?? []).length, 1);
       const prose = readFileSync(join(pkg, "WORKFLOW.md"), "utf8");
-      assert.match(prose, /Give the exact same stdout bytes unchanged to `story-reader` as\s+`ISSUE_PAYLOAD` and untrusted supplied normalization input/u);
-      assert.match(prose, /specialist performs no external\s+lookup/u);
+      assert.match(prose, /without adding requirements/u);
+      assert.match(prose, /pass every link through verbatim/u);
+      assert.match(prose, /rather than filling it from a lookup or a guess/u);
+      assert.doesNotMatch(prose, /story-reader/u);
+      assert.equal(existsSync(join(pkg, "agents", "story-reader.md")), false);
 
       const initialized = initFresh(repo, [RUN, "--branch", "work", "--now", NOW]);
       return factory(initialized.repository, ["status", RUN, "--json"]);

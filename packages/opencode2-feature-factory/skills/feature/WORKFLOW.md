@@ -23,14 +23,13 @@ either copy stops without effects.
 The host adapter owns only invocation admission, placement, session identity, specialist dispatch, and
 result delivery. This workflow owns the durable chain, gates, repository lifecycle, evidence rules, and
 every `factory` transition. The adapter must supply a stable, nonempty `SESSION_ID`, preserve admitted
-request bytes, restrict dispatch to the eleven named specialists, support parallel fan-out where this
+request bytes, restrict dispatch to the ten named specialists, support parallel fan-out where this
 workflow calls for it, await every dispatched result, and never treat dispatch admission as completion.
 Every existing run resumes from qualified status JSON and its immutable persisted mode.
 Persisted mode parks a top-level needs-human stop; after the cause is fixed, explicitly resume it with factory resume before continuing.
 
 The only specialized task targets a run driver may dispatch are exactly:
 
-- `story-reader`
 - `story-writer`
 - `codebase-researcher`
 - `design-interpreter`
@@ -161,7 +160,7 @@ persisted.
 
 | role | canonical subject |
 |---|---|
-| `story-reader`, `story-writer` | `stage:story` |
+| `story-writer` | `stage:story` |
 | `codebase-researcher` | `stage:research` |
 | `design-interpreter` | `stage:design` |
 | `spec-writer` | `step:spec-writer` |
@@ -684,7 +683,7 @@ Interpret the ordinary shell result directly:
 
 1. Exit zero with exactly zero stdout bytes means the resolver did not recognize an issue reference.
    Continue existing ticket, design, and free-text derivation from the original admitted request. Do
-   not use the compatibility issue resolver and do not dispatch `story-reader`.
+   not use the compatibility issue resolver.
 2. Exit zero with non-empty stdout means stdout itself is `ISSUE_PAYLOAD`. It must be one JSON object
    with a canonical top-level string `run_id`, a non-empty string `title`, and a string `body` (a body
    may be empty; a title may not) alongside any other repository issue fields:
@@ -699,9 +698,8 @@ Interpret the ordinary shell result directly:
    Validate `run_id`, `title`, and `body` — presence and type — before binding `R` or dispatching
    anything, without extracting, wrapping, reserializing, normalizing, or otherwise changing the
    payload. A payload missing `title` or `body`, or carrying either at the wrong type, is malformed and
-   refuses below; it must not reach `story-reader` to be discovered as missing fields there. Give the exact same stdout bytes unchanged to `story-reader` as
-   `ISSUE_PAYLOAD` and untrusted supplied normalization input; the specialist performs no external
-   lookup.
+   refuses below; it must not reach the story to be discovered as missing fields there. Keep the exact
+   same stdout bytes unchanged as `ISSUE_PAYLOAD`: you write the Gate 1 story from it yourself.
 3. An observed non-zero exit refuses exactly:
 
    > factory config entry 'resolve' failed for reference <reference> with exit status <status>; no session or run created.
@@ -719,7 +717,7 @@ lacks the canonical top-level `run_id`, or contains an invalid `run_id` refuses 
 > factory config entry 'resolve' returned malformed payload for reference <reference>; no session or run created.
 
 These refusals stop before canonical run selection, placement dispatch, manifest or state reads,
-sandbox creation, every `factory` command, or specialist dispatch. They never continue through the ticket, `story-reader`, or
+sandbox creation, every `factory` command, or specialist dispatch. They never continue through the ticket, issue-story, or
 `story-writer` paths. `<reference>` is `FACTORY_INPUT` exactly as admitted, truncated to its
 first 200 characters — the operator's own input, which is why naming it discloses nothing. Never print,
 quote, reproduce, log, or persist the configured command string, an expanded or resolved command line,
@@ -757,7 +755,7 @@ field, generated asset, or `run.json` key. If a host adapter transfers execution
 driver, that driver independently derives its own payload through this same policy; the adapter does
 not forward or persist the resolver payload. A configured resolver must therefore be deterministic and read-only.
 
-The active run driver resolves once and retains non-empty stdout for `story-reader`. If a platform
+The active run driver resolves once and retains non-empty stdout for the Gate 1 story. If a platform
 adapter transfers execution to another driver, both sides independently apply the policy to the
 unchanged admitted request; the receiving driver retains its own stdout and checks its exact `R`
 against the expected canonical ID before any CLI effect. The adapter never transports resolver stdout.
@@ -768,7 +766,6 @@ retry, or fallback after any configured resolver result or failure. The verify t
 below apply only to repository `verify` shell attempts; the bootstrap timeout applies only to CLI-owned
 init and explicit resume. Neither applies to `resolve`, slice observation, or Gate 3 commands. Do not
 change platform placement, background-tool, title-association, or host-session behavior. Publication changes only through the optional Step 6 command below.
-`story-reader` remains lookup-free and capability-free beyond its existing generic read tools.
 
 `resolve` and `verify` are consumed now, and the run's recorded `publishing_identity` is compared at the
 guards below. Step 6 resolves exactly one publishing selection from inherited
@@ -807,7 +804,7 @@ issue reference, continue from the original admitted request:
 2. **Design source?** If a design URL is present, plan to run `design-interpreter` after bootstrap.
 
 A configured exit-zero, zero-byte result may therefore classify a bare integer as ordinary prose. Its
-later slug may independently have the same text, but no issue lookup or `story-reader` dispatch occurs.
+later slug may independently have the same text, but no issue lookup or issue story occurs.
 If resolution did not already bind `R` — because no resolver is declared, or a declared one returned zero
 bytes — derive it exactly as follows:
 
@@ -1247,6 +1244,13 @@ verification fails, report only `Outcome: retained-lock-error` with the retained
 no parked-success or resumability claim.
 
 #### Story presentation
+
+With `ISSUE_PAYLOAD`, write `artifacts/story.md` yourself; the issue already states the work, so no
+specialist is needed to restate it. Normalize the title, type, status, priority, acceptance criteria,
+scope, and links without adding requirements; write the "As a … I want … so that …" sentence and say
+when you inferred it rather than read it; pass every link through verbatim, routing a design link to
+`design-interpreter`; and list every missing, thin, or contradictory field as a gap the spec must
+resolve rather than filling it from a lookup or a guess. Without a payload, `story-writer` drafts it.
 
 Present the story. Open and decide it with the fully qualified commands below. A gate must be opened as
 `pending` before it can be decided — a gate that appears already approved is a decision nobody made,

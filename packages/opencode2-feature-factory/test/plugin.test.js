@@ -86,7 +86,7 @@ describe("OpenCode 2.0 plugin", () => {
       assert.equal(effect(id, "external_directory"), "deny", `${id} may not read outside the workspace`);
       assert.match(agent(id).system, new RegExp(`runs as \`node ${cli.replaceAll("/", "\\/")}\``, "u"), `${id} carries the CLI binding`);
     }
-    // The driver's closed target list is enforced: deny every subagent, then allow exactly the eleven.
+    // The driver's closed target list is enforced: deny every subagent, then allow exactly the ten.
     for (const driver of ["feature-factory", "run-orchestrator"]) {
       assert.equal(effect(driver, "subagent"), "deny");
       assert.deepEqual(agent(driver).permissions.filter((rule) => rule.action === "subagent" && rule.effect === "allow").map((rule) => rule.resource), SPECIALISTS);
@@ -109,7 +109,7 @@ describe("OpenCode 2.0 plugin", () => {
     // The whole restriction matrix through the same resolver, because an exact-action lookup would miss a later
     // rule whose wildcard overrides it. Each specialist edits, runs commands and fetches exactly as its shared
     // agent file declares, and delegates to nobody; each driver may do all three and dispatch exactly the
-    // eleven specialists, never itself, the other driver, or a host agent.
+    // ten specialists, never itself, the other driver, or a host agent.
     for (const id of SPECIALISTS) {
       const declared = String(parseFrontmatter(readFileSync(join(root, "agents", `${id}.md`), "utf8")).meta.tools).split(",").map((tool) => tool.trim());
       for (const [action, tools] of [["edit", ["Edit", "Write"]], ["shell", ["Bash"]], ["webfetch", ["WebFetch"]]]) {
