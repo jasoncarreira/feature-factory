@@ -386,6 +386,10 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
     "exact `worktree`",
     "exact `pr_base`",
     "Only a successful JSON response selects paths.",
+    // Review of #418: absence of run.json is guaranteed only for a failed fresh bootstrap, not for every
+    // refused or uncertain init, so the general rule is preserve-and-inspect, never retry.
+    "Preserve the reported state and path, inspect or qualify it,",
+    "Only a configured bootstrap that fails during fresh init guarantees `run.json` is absent",
     "The skill does not construct or prove the sandbox.",
     "created_at` exactly\nequals `updated_at`",
     "qualified status reports lock state exactly `absent`",

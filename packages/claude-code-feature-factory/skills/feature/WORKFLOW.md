@@ -373,7 +373,7 @@ reporting anything:
 A park that completes only step 1 is an unreported park with no recovery evidence, which is the state
 this sequence exists to prevent. Verify step 2 the way an outside observer would: qualified status
 reports `park_snapshot` as the published path, or `null` when no snapshot exists. Status reports the path
-only while the snapshot is a complete copy of the live plane by the step 3 inventory — `factory.lock`
+only while the snapshot is a complete copy of the live plane — `factory.lock`
 excluded, since a heartbeat may land between the copy and the read — and its manifest still
 matches the live one byte for byte, so `null` also covers an interrupted or altered copy and a snapshot
 left by an earlier park: neither is evidence for this park. Publishing again is what makes it correspond.
@@ -444,7 +444,9 @@ plan and every review verdict, leaving the run neither resumable nor reconstruct
 
 Publish it with `factory snapshot "$R" --repo "$O" --json`. It copies the live plane to
 `$O/.factory/.parked/$R`, verifies the copy, and commits it with a single rename, so a failure leaves the
-previous snapshot in place; it refuses a run that is not parked. A supervisor that parked a run
+previous snapshot in place; it refuses a run that is not parked. A success can still return a non-null
+`residual` when cleanup of the previous copy failed after the commit: report the new `park_snapshot` and
+warn with the residual path, because `grant-retry` refuses while that residual remains. A supervisor that parked a run
 out-of-band must run it too, because the terminal transition alone completes step 1 of the park and leaves no
 recovery evidence. `.parked` cannot be a run id, so a snapshot never collides with the completed archive
 or a relaunch. A snapshot failure is reported and does not prevent or undo the park: refusing to park
@@ -928,8 +930,11 @@ INIT_RESPONSE="$(factory init "$R" --branch "$FEATURE_BRANCH" [--worktree "$WORK
 
 Init clones `O` into the deterministic sandbox, creates and proves the recorded feature branch, runs any
 configured bootstrap there, and only then publishes `run.json`. The skill does not construct or prove the sandbox.
-A refused or uncertain init emits no JSON, leaves `run.json` absent, and retains the sandbox for inspection;
+A refused or uncertain init selects nothing. Preserve the reported state and path, inspect or qualify it,
+and do not select paths without a successful JSON response;
 do not substitute another destination or repeat init.
+Only a configured bootstrap that fails during fresh init guarantees `run.json` is absent: a refusal can
+preserve an existing manifest, and a lost response can follow publication.
 Only a successful JSON response selects paths.
 Bind `RUN_REPO` from its exact canonical `sandbox_path`, `RUN_DIR` from its exact absolute `run_dir`,
 `FEATURE_BRANCH` from its exact `branch`, the integration worktree by resolving its exact `worktree` under

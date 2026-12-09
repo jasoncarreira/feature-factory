@@ -344,6 +344,9 @@ test("AC10-AC13/AC20 completed handoff fetches, archives, verifies, and only the
     'Publish it with `factory snapshot "$R" --repo "$O" --json`.',
     "commits it with a single rename",
     "it refuses a run that is not parked",
+    // Review of #418: a committed snapshot can still carry a cleanup residual, and grant-retry refuses
+    // while it remains, so the driver must report it rather than treat the old snapshot as current.
+    "report the new `park_snapshot` and\nwarn with the residual path",
     "does not prevent or undo the park",
     "Do not publish snapshots for",
   ]) {
