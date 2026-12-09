@@ -124,7 +124,7 @@ const NEEDS_HUMAN_PROSE = [
   ["unsafe-retry", "An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.", "unsafe retry is restart-ineligible forever"],
   ["moved-head", "A moved integration head parks top-level needs-human; restore provenance before explicit factory resume and safety replay.", "a moved head requires hand-finishing"],
   ["replay-safety", "Top-level needs-human remains parked while replay safety is false; explicit resume does not bypass the same safety check.", "needs-human can never be restarted"],
-  ["production-defect", "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself", "a production defect requires a new run"],
+  ["production-defect", "Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself", "a production defect requires a new run"],
   ["path-amendment", "park `needs-human` with that diagnosis; only the verified owner may use the optional", "resume silently widens ownership"],
   ["retry-exhaustion-park", "enters the common parked-stop procedure as top-level `needs-human`; retry exhaustion never terminalizes the", "retry exhaustion is never resumable"],
   ["generic-stop", "Use terminal needs-human only to park a running envelope; use explicit factory resume after the cause is fixed.", "terminal needs-human is a final outcome"],
@@ -1643,7 +1643,11 @@ const CLAIMS = [
       assert.match(prose, /uses its own non-empty resolver stdout unchanged as `ISSUE_PAYLOAD`, requires exact equality between its\nderived `R` and the adapter-provided expected canonical ID before its first `factory` command/u);
       assert.match(prose, /configured exit-zero, zero-byte result may therefore classify a bare integer as ordinary prose/u);
       for (const postMergeClaim of [
-        "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
+        "Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
+        // Exhaustive routing: a qualifying failure goes to a remediation slice whether the fix is production or test-only,
+        // and a failed verify names its canonical evidence as the finding (review of the journal's retirement).
+        "opens one, whether its fix changes production source or only tests",
+        "a failed repository verify goes there with `--finding evidence/test-verifier.json` as its finding",
         "`unavailable` is the only replay-eligible class",
         "exact run, subject, current head, and unchanged `verify` command binding",
         "canonical `observed: false`, `exit: null`, and\n  `skipped_reason: null`",
@@ -1763,7 +1767,7 @@ const CLAIMS = [
   {
     id: "post-merge-production-defect-terminalizes",
     file: "WORKFLOW.md",
-    fragment: "any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
+    fragment: "Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself",
     expect: "allowed",
     matches: /"status": "needs-human"[\s\S]*factory config entry 'verify'[\s\S]*\.factory\.json verify suite[\s\S]*"next": "gate:story"/u,
     act(repo) {

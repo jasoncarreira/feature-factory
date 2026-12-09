@@ -1879,7 +1879,7 @@ implementation-validator lists every handoff in the run. The CLI refuses a recei
 
 ### Post-merge finding routing
 
-Route a known post-merge failure before any next-wave action. A production defect that qualifies for a remediation slice (below) opens one; any other production defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself. Say so in the reason, and name preserving the feature branch and starting a fresh run as the recovery; do not tell the operator to resume.
+Route a known post-merge failure before any next-wave action. A defect that qualifies for a remediation slice (below) opens one, whether its fix changes production source or only tests: a failed repository verify goes there with `--finding evidence/test-verifier.json` as its finding. Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself. Say so in the reason, and name preserving the feature branch and starting a fresh run as the recovery; do not tell the operator to resume.
 
 #### Remediation slice
 
