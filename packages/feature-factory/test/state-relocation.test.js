@@ -126,19 +126,15 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
   assert.deepEqual(commands.filter((entry) => /--repo "\$O"/u.test(entry)),
     [...nonSelectedRepositoryShapes].filter((entry) => entry.includes('--repo "$O"')));
   assert.ok(commands.includes([...nonSelectedRepositoryShapes][1]));
-  for (const stem of ["factory status <run-id> --json", "factory gate <run-id> pre_pr pending"]) {
-    assert.ok(commands.includes(stem), `missing compatibility command stem: ${stem}`);
-  }
+  // Unqualified `<run-id>` stems are allowed only as named compatibility phrases, never as runnable commands.
   const placeholderCommands = commands.filter((entry) => entry.includes("<run-id>"));
-  assert.ok(placeholderCommands.length >= 3);
   assert.ok(placeholderCommands.every((entry) => [
     "factory status <run-id> --json", "factory gate <run-id> pre_pr pending",
   ].includes(entry)), `unqualified placeholder invocation is not marked compatibility: ${placeholderCommands.join(", ")}`);
-  assert.ok(skill.includes("quoted phrase names a\ncommand stem, not a runnable invocation"));
   assert.ok(skill.includes("It names a non-runnable\ncommand stem. Execute only `factory status \"$R\" --json --repo \"$RUN_REPO\"`"));
   assert.ok(skill.includes("compatibility transition name is `factory gate <run-id> pre_pr pending`; the runnable form is the\nrepository-qualified command above"));
   const introduction = skill.slice(0, skill.indexOf("## Threat boundary"));
-  assert.match(introduction, /preserved compatibility\nclaim reads: A subagent may read —\n`factory status <run-id> --json`[^]*command stem, not a runnable invocation[^]*--repo "\$RUN_REPO"/u);
+  assert.match(introduction, /A specialist may read `factory status "\$R" --json --repo "\$RUN_REPO"` to orient itself and\s+never writes/u);
   const resuming = skill.slice(skill.indexOf("## Resuming"), skill.indexOf("## Guardrails"));
   assert.match(resuming, /preserved compatibility\nclaim reads “run `factory status <run-id> --json` and resume; never restart\.” It names a non-runnable\ncommand stem\. Execute only `factory status "\$R" --json --repo "\$RUN_REPO"`/u);
   const modeAdmission = skill.slice(skill.indexOf("## Mode admission"), skill.indexOf("## Operating modes"));
@@ -148,8 +144,7 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
   // the repository flag when the canonical block ends with `--json`. Every other `"$R"` invocation does end
   // with `--repo "$RUN_REPO"`, which is why the over-generalization looked right; init and restore are the allowlisted
   // exceptions a few lines above. Pin the exception here so prose and block cannot drift apart again.
-  assert.match(modeAdmission, /compatibility phrases name init command stems, not runnable invocations/u);
-  assert.match(modeAdmission, /the fully qualified command block in Step 0[^]*--repo "\$O"[^]*ends with `--json`/u,
+  assert.match(modeAdmission, /the command block in Step 0[^]*--repo "\$O"[^]*ends with `--json`/u,
     "the admission section must send a driver to the Step 0 block and name init's real repository flag and tail");
   assert.doesNotMatch(modeAdmission, /fresh-run invocation[^]*ends with `--repo "\$RUN_REPO"`/u,
     "init does not end with the selected-repository flag; that claim produced an init without --json");
@@ -240,7 +235,7 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
 
   const fresh = skill.slice(skill.indexOf("### Fresh sandbox request"), skill.indexOf("### Gate 1 — Story"));
   const selectedInit = fresh.indexOf('factory init "$R"');
-  const successfulSelection = fresh.indexOf("Only a\nsuccessful JSON response selects paths");
+  const successfulSelection = fresh.indexOf("Only a successful JSON response selects paths");
   const selectedRepositoryDefinition = fresh.indexOf("Bind `RUN_REPO` from its exact canonical `sandbox_path`");
   assert.ok(selectedInit >= 0 && selectedInit < successfulSelection && successfulSelection < selectedRepositoryDefinition,
     "fresh selected repository paths must come only from successful init output");

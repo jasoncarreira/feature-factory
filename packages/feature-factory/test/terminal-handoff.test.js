@@ -336,42 +336,18 @@ test("AC10-AC13/AC20 completed handoff fetches, archives, verifies, and only the
   assert.match(parkPolicy, /A park\s+is not reported until that snapshot is published or its failure is recorded in the report\./u,
     "the park report must depend on the snapshot, or the routing is advisory");
 
-  // Failure-safe publication, pinned as commit-point phases rather than as a flat rule. Two review rounds
-  // shaped this. First: "replaces its own prior snapshot" permitted delete-then-copy, so a failed second
-  // park could erase the last known-good evidence. Then the staged version still contradicted itself --
-  // after staging is renamed onto the canonical path the old snapshot IS `.prior-$R`, so "leave the previous
-  // snapshot exactly as it was" and "remove this procedure's prior path" were mutually impossible, and a
-  // partial removal could not be undone. The rule only closes if the rename is named as the commit point.
+  // Failure-safe publication is the CLI's: `factory snapshot` stages, verifies, and commits with one rename,
+  // and its own tests pin those phases. The workflow pins that the driver uses the command, what it refuses,
+  // and that a failed copy never blocks the park.
   const parkSection = parkPolicy.slice(sectionAt, parkPolicy.indexOf("At every interactive gate"));
   for (const fragment of [
-    "**Publication has exactly one commit point: the rename that puts a verified staging tree onto the canonical\npath.**",
-    "$O/.factory/.parked/.staging-$R",
-    "A residual\n   `$O/.factory/.parked/.prior-$R` is the trace of an earlier publication whose cleanup did not finish",
-    "remove it before staging, and if that removal fails, report it and stop without\n   touching the canonical snapshot",
-    "require exact equality, excluding only plane-root `factory.lock` and\n   `run-json.lock`.",
-    "either name below the plane root is run state and must match.",
-    "rename `.prior-$R` back onto the canonical path and report: nothing was\n   committed",
-    "**Before the commit point, no publication has occurred.**",
-    "restoring it from `.prior-$R` when it had already been moved",
-    "**After the commit point, the published snapshot is authoritative and is never rolled back.**",
-    "report a cleanup warning naming the\n   residual path and leave the published snapshot exactly as committed",
-    "A later park removes that residual\n   at preflight, as step 1 requires",
-    "`.staging-$R` and `.prior-$R` cannot be run ids",
-    "It never touches `S`",
+    'Publish it with `factory snapshot "$R" --repo "$O" --json`.',
+    "commits it with a single rename",
+    "it refuses a run that is not parked",
     "does not prevent or undo the park",
     "Do not publish snapshots for",
   ]) {
     assert.ok(parkSection.includes(fragment), `the parked-snapshot contract must state: ${fragment}`);
-  }
-  // The phases must be ordered, and the two failure rules must be stated relative to the commit point --
-  // a flat "on any failure" rule is what was contradictory.
-  const phases = ["**Preflight.**", "**Stage.**", "**Verify.**", "**Commit.**",
-    "**Before the commit point,", "**After the commit point,"];
-  let phaseCursor = -1;
-  for (const phase of phases) {
-    const at = parkSection.indexOf(phase);
-    assert.ok(at > phaseCursor, `publication phases must be ordered; ${phase} is out of place`);
-    phaseCursor = at;
   }
   assert.doesNotMatch(parkSection, /replaces its own prior snapshot/u,
     "unstaged replacement must not return: it can destroy the last good snapshot on a failed park");

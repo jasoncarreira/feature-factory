@@ -385,9 +385,7 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
     "exact `branch`",
     "exact `worktree`",
     "exact `pr_base`",
-    "pre-reserves the deterministic sandbox",
-    "performs exactly one\n`git clone --local -- O S`",
-    "completes the physical containment proof, resolves the qualified seed, and",
+    "Only a successful JSON response selects paths.",
     "The skill does not construct or prove the sandbox.",
     "created_at` exactly\nequals `updated_at`",
     "qualified status reports lock state exactly `absent`",
@@ -397,7 +395,7 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
     "Never persist a captured target, write it to the manifest or an artifact, log or echo it, or",
     "interpolate it into a refusal message or an error's cause chain.",
     // And the boundary must stay stated, so the next reader does not re-derive the wider claim.
-    "There is no non-argv route:",
+    "This is not a guarantee that a target is unobservable",
     "discards target-operation stdout, stderr, and subprocess errors",
     "oldest raw line",
     "forty-zero old OID",
@@ -638,7 +636,7 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
     // looked. Three properties pinned: where it comes from, that absence refuses rather than skipping the
     // guard, and that it is never derived from the credential under test. Fragments sit on one line.
     assert.ok(source.includes("The publishing identity is not read from this file and not resolved by the driver."));
-    assert.match(source, /`FACTORY_PUBLISHING_IDENTITY` -- and refuses when neither supplies at least one character, creating no\s+sandbox and no run/u);
+    assert.match(source, /inherited `FACTORY_PUBLISHING_IDENTITY` and\s+refuses without one, creating no sandbox and no run/u);
     assert.ok(source.includes("read from the credential being checked would always match, and the guard would stop guarding."));
     assert.match(policy, /quiesce every builder, tool, background task, and heartbeat call[\s\S]*Bind `PRE_QUOTING_REASON` to the complete already-rendered ASCII reason/u);
     assert.match(policy, /surrounding the complete reason with single quotes and replacing every literal\s+`'` inside it with the exact shell sequence `'\\''`[\s\S]*encoded token as the sole `--reason`\s+argument in the host shell command string/u);
