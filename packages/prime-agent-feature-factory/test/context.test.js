@@ -124,8 +124,8 @@ describe("Prime install context", () => {
     // spawning at the parent's level.
     assert.deepEqual(dispatch["spec-writer"], { thinking: "xhigh" });
     assert.deepEqual(dispatch["backend-builder"], { thinking: "medium" });
-    assert.deepEqual(dispatch["story-reader"], { thinking: "low" });
-    assert.equal(Object.keys(dispatch).length, 11);
+    assert.deepEqual(dispatch["story-writer"], { thinking: "high" });
+    assert.equal(Object.keys(dispatch).length, 10);
     for (const [name, entry] of Object.entries(dispatch)) {
       assert.ok(entry.thinking, `${name} declares no usable effort`);
       assert.equal(entry.model, undefined, `${name} pinned a model with no operator profile`);

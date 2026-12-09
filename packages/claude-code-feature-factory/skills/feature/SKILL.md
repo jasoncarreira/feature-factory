@@ -154,7 +154,7 @@ read-only status command allowed by the canonical contract. State changes always
 ## Claude Code specialist dispatch
 
 Each canonical specialist is a subagent this plugin registers as `feature-factory:<name>`, so the
-workflow's `story-reader` is `subagent_type: "feature-factory:story-reader"`. Its role instructions,
+workflow's `story-writer` is `subagent_type: "feature-factory:story-writer"`. Its role instructions,
 `disallowedTools`, `model` and `effort` come from its own file under `AGENTS`, and Claude Code applies
 them. Each specialist inherits this session's tools, the project's MCP servers included, minus that
 denylist: every one is denied Agent, and a read-only role is also denied Edit and Write. That is a tool
@@ -176,7 +176,7 @@ When status reports `mcp_servers`, the canonical *Project MCP servers* rule says
    all return before you continue. Preserve the declared parallelism bound, and merge accepted slices
    serially in the required order.
 
-Dispatch only to those eleven subagents, never to `general-purpose`, `Explore`, or any other agent type.
+Dispatch only to those ten subagents, never to `general-purpose`, `Explore`, or any other agent type.
 Delegation stays one level deep: every specialist file denies the Agent tool, which is what keeps a child
 from spawning its own.
 

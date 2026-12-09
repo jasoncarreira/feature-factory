@@ -70,7 +70,7 @@ const FAMILIES = ["envelope", "gates", "steps", "slices", "verdict"];
 // (impl -> review -> merge) x n -> test-verifier -> implementation-validator -> PR.
 // security-reviewer is absent deliberately; it is a declared non-goal.
 const AGENT_NAMES = [
-  "story-reader", "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
+  "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
   "work-decomposer", "work-reviewer", "test-verifier", "implementation-validator",
   "backend-builder", "frontend-builder",
 ];
@@ -749,7 +749,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
       "prose names one host's instructions file alone; name both AGENTS.md and CLAUDE.md");
 
     const tools = (text) => (/^tools:\s*(.*)$/mu.exec(text)?.[1] ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
-    for (const name of ["story-reader", "design-interpreter"]) {
+    for (const name of ["design-interpreter"]) {
       assert.deepEqual(tools(agentText.find((entry) => entry.name === name)?.text ?? ""), ["Read", "Grep", "Glob"],
         `${name} must declare exactly the generic read capabilities`);
     }

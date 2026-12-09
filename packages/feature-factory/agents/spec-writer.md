@@ -18,7 +18,7 @@ Produce the technical brief that turns an agreed story into an implementation pl
 
 ## Inputs
 
-- The approved story (from story-reader or story-writer)
+- The approved story (normalized from the issue by the orchestrator, or drafted by story-writer)
 - The research map (from codebase-researcher) — your source of real file paths
 - A design brief (from design-interpreter), if the feature has UI
 

@@ -9,10 +9,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The eleven specialists a run driver dispatches. Named here, not derived from the agents directory,
+// The ten specialists a run driver dispatches. Named here, not derived from the agents directory,
 // because the grant is a closed list: a new file under `agents/` must not silently widen it.
 export const SPECIALISTS = Object.freeze([
-  "story-reader", "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
+  "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
   "work-decomposer", "work-reviewer", "test-verifier", "implementation-validator",
   "backend-builder", "frontend-builder",
 ]);
@@ -85,7 +85,7 @@ export function specialistPermissions(tools) {
   ];
 }
 
-// The drivers may edit, run commands and fetch, and may dispatch only the eleven specialists. In V1 that
+// The drivers may edit, run commands and fetch, and may dispatch only the ten specialists. In V1 that
 // target list was prompt policy, because the host's task permission could not name targets; V2's
 // `subagent` resource is the target agent id, so here it is enforced.
 export function driverPermissions() {

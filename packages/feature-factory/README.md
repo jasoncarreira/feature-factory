@@ -13,7 +13,7 @@ Ships three things:
 | --- | --- |
 | `bin/factory.js` | the `factory` CLI — fourteen commands, each state change one checked transition |
 | `WORKFLOW.md` | the canonical, host-agnostic workflow contract |
-| `agents/` | eleven specialist definitions dispatched by a host adapter |
+| `agents/` | ten specialist definitions dispatched by a host adapter |
 
 This package owns `WORKFLOW.md`; it does not ship a platform `SKILL.md`. Each adapter owns its own
 host binding and copies this workflow beside that skill at build/pack time. Install
@@ -94,8 +94,8 @@ recognized. Non-empty stdout is the direct,
 unchanged `ISSUE_PAYLOAD`: one JSON object containing a valid canonical top-level string `run_id`, a
 non-empty string `title`, and a string `body` — all three validated before the run id is bound or anything
 is dispatched — where `run_id`
-selects the run and reaches `story-reader` without extraction, wrapping, reserialization, or
-normalization. The value matches `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; digit-only values are positive
+selects the run and reaches the driver's Gate 1 story without extraction, wrapping, reserialization,
+or normalization. The value matches `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; digit-only values are positive
 decimal without leading zeroes.
 
 A resolver does not have to look anything up. When the caller already holds the work item — a controller

@@ -101,8 +101,8 @@ fall back to.
 Exit zero with stdout uses those exact bytes directly as `ISSUE_PAYLOAD`. The payload must be one JSON
 object with a valid canonical top-level string `run_id`, a non-empty string `title`, and a string `body`;
 the factory validates all three, before binding the run id or dispatching anything, without
-extracting, wrapping, reserializing, or changing the payload, then supplies the same stdout unchanged to
-`story-reader`. The value must match `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; a digit-only value must be
+extracting, wrapping, reserializing, or changing the payload, then writes the Gate 1 story from that
+same stdout. The value must match `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; a digit-only value must be
 positive decimal without leading zeroes.
 
 A present malformed file or malformed non-empty resolver payload refuses, respectively:
@@ -551,7 +551,7 @@ the mode:
   transcript's `permission_denials`, so a Claude Code run cannot hang on a prompt the way an OpenCode run
   can.
 
-Verified on Claude Code 2.1.310: the plugin loads its eleven subagents and the skill, the substituted CLI path and
+Verified on Claude Code 2.1.310: the plugin loads its subagents and the skill, the substituted CLI path and
 session id are the real ones, and a run reaches init, claims its lock as `claude-code:<session id>`, and parks
 on the identity guard when no `GH_TOKEN` is inherited. With one, an autonomous run of a three-criterion issue on a
 scratch repository completed in four minutes for $4.71: ten foreground dispatches on the models their files name

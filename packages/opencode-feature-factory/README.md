@@ -56,7 +56,7 @@ or by role, with per-agent exceptions where a role is not uniform:
     "planning": { "model": "openai/gpt-5.6-sol",   "variant": "xhigh" },
     "builder":  { "model": "openai/gpt-5.6-sol",   "variant": "high"  },
     "research": { "model": "openai/gpt-5.6-terra", "variant": "high"  },
-    "story-reader": { "model": "openai/gpt-5.6-luna", "variant": "medium" }
+    "codebase-researcher": { "model": "openai/gpt-5.6-luna", "variant": "medium" }
   }
 }]
 ```
