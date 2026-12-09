@@ -99,7 +99,7 @@ Configure them in `.prime/agent/feature-factory.json`, project-local first and t
 { "profiles": {
     "planning": { "model": "openai/gpt-5.6-sol", "thinking": "xhigh" },
     "builder":  { "model": "openai/gpt-5.6-sol" },
-    "story-reader": { "model": "openai/gpt-5.6-luna", "thinking": "minimal" }
+    "codebase-researcher": { "model": "openai/gpt-5.6-luna", "thinking": "medium" }
 } }
 ```
 

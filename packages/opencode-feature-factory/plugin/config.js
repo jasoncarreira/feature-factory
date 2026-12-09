@@ -358,18 +358,18 @@ const ORCHESTRATOR = {
   ].join("\n\n"),
 };
 
-// The eleven specialists a run driver dispatches. Named here rather than derived from the agents
+// The ten specialists a run driver dispatches. Named here rather than derived from the agents
 // directory because the grant must be a closed list: a new file appearing under `agents/` should not
 // silently widen who a child may invoke.
 const CHILD_TASK_TARGETS = Object.freeze([
-  "story-reader", "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
+  "story-writer", "codebase-researcher", "design-interpreter", "spec-writer",
   "work-decomposer", "work-reviewer", "test-verifier", "implementation-validator",
   "backend-builder", "frontend-builder",
 ]);
 
 const RUN_ORCHESTRATOR_TARGET_POLICY = [
   "For this OpenCode background driver, the host's flat `task: \"allow\"` makes the task tool available but does not enforce target names.",
-  `The exact eleven-target list and its exclusions are prompt/skill policy: dispatch only these eleven specialists: ${CHILD_TASK_TARGETS.map((name) => `\`${name}\``).join(", ")}.`,
+  `The exact ten-target list and its exclusions are prompt/skill policy: dispatch only these ten specialists: ${CHILD_TASK_TARGETS.map((name) => `\`${name}\``).join(", ")}.`,
   "This child must not dispatch itself, `feature-factory`, another `run-orchestrator`, or any arbitrary project-owned agent. It may observe builders it dispatched; builders never observe themselves.",
 ].join(" ");
 
@@ -377,7 +377,7 @@ const RUN_ORCHESTRATOR = {
   description: "Config-only feature-factory run driver. Drives exactly one durable run under its persisted mode.",
   mode: "subagent",
   // Flat task allow is required for task-tool availability. The host does not enforce target names;
-  // the exact eleven names and exclusions are prompt/skill policy.
+  // the exact ten names and exclusions are prompt/skill policy.
   permission: {
     edit: "allow",
     bash: "allow",

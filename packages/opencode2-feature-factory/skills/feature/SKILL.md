@@ -49,7 +49,7 @@ with its own state store. If it is not readable, stop without effects.
 
 You are the active **run driver**: either the primary `feature-factory` agent driving a foreground
 `/feature` request or the bounded `run-orchestrator` driving one run in its dedicated background host
-session. OpenCode registers the exact eleven specialists named by `WORKFLOW.md`; dispatch only those
+session. OpenCode registers the exact ten specialists named by `WORKFLOW.md`; dispatch only those
 targets, await their results, and follow the workflow's observe-don't-trust boundary. Call the
 `feature_factory_context` tool once and use the `sessionID` it reports as the workflow's required stable
 `SESSION_ID`; never synthesize a fallback.
@@ -342,7 +342,7 @@ Interpret the ordinary shell result directly:
 
 1. Exit zero with exactly zero stdout bytes means the resolver did not recognize an issue reference.
    Continue existing ticket, design, and free-text derivation from the original admitted request. Do
-   not use the compatibility issue resolver and do not dispatch `story-reader`.
+   not use the compatibility issue resolver.
 2. Exit zero with non-empty stdout means stdout itself is `ISSUE_PAYLOAD`. It must be one JSON object
    with a canonical top-level string `run_id`, a non-empty string `title`, and a string `body` (a body
    may be empty; a title may not) alongside any other repository issue fields:
@@ -357,9 +357,8 @@ Interpret the ordinary shell result directly:
    Validate `run_id`, `title`, and `body` — presence and type — before binding `R` or dispatching
    anything, without extracting, wrapping, reserializing, normalizing, or otherwise changing the
    payload. A payload missing `title` or `body`, or carrying either at the wrong type, is malformed and
-   refuses below; it must not reach `story-reader` to be discovered as missing fields there. Give the exact same stdout bytes unchanged to `story-reader` as
-   `ISSUE_PAYLOAD` and untrusted supplied normalization input; the specialist performs no external
-   lookup.
+   refuses below; it must not reach the story to be discovered as missing fields there. Keep the exact
+   same stdout bytes unchanged as `ISSUE_PAYLOAD`: you write the Gate 1 story from it yourself.
 3. An observed non-zero exit refuses exactly:
 
    > factory config entry 'resolve' failed for reference <reference> with exit status <status>; no session or run created.
@@ -377,7 +376,7 @@ lacks the canonical top-level `run_id`, or contains an invalid `run_id` refuses 
 > factory config entry 'resolve' returned malformed payload for reference <reference>; no session or run created.
 
 These refusals stop before canonical run selection, placement dispatch, manifest or state reads,
-sandbox creation, every `factory` command, or specialist dispatch. They never continue through the ticket, `story-reader`, or
+sandbox creation, every `factory` command, or specialist dispatch. They never continue through the ticket, issue-story, or
 `story-writer` paths. `<reference>` is `FACTORY_INPUT` exactly as admitted, truncated to its
 first 200 characters — the operator's own input, which is why naming it discloses nothing. Never print,
 quote, reproduce, log, or persist the configured command string, an expanded or resolved command line,
@@ -444,9 +443,8 @@ dispatches specialists, observes its builders, and drives Steps 0 through 7.
 The only specialists a run driver may dispatch are exactly:
 
 OpenCode 2.0 enforces this list: each driver's `subagent` permission denies every target and then allows
-exactly these eleven by agent id.
+exactly these ten by agent id.
 
-- `story-reader`
 - `story-writer`
 - `codebase-researcher`
 - `design-interpreter`

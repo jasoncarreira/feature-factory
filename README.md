@@ -156,8 +156,8 @@ recognized. Non-empty stdout is the direct,
 unchanged `ISSUE_PAYLOAD`: one JSON object containing a valid canonical top-level string `run_id`, a
 non-empty string `title`, and a string `body` — all three validated before the run id is bound or anything
 is dispatched — where `run_id`
-selects the run and reaches `story-reader` without extraction, wrapping, reserialization, or
-normalization. The value matches `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; digit-only values are positive
+selects the run and reaches the driver's Gate 1 story without extraction, wrapping, reserialization,
+or normalization. The value matches `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`; digit-only values are positive
 decimal without leading zeroes.
 
 A `needs-human` terminalization is followed by a control-plane snapshot: the driver copies the run

@@ -1,7 +1,7 @@
 # claude-code-feature-factory
 
 Claude Code plugin for [`feature-factory`](https://www.npmjs.com/package/feature-factory). It ships the
-`feature` skill, the eleven specialist subagents and the factory CLI itself, and preserves the factory's
+`feature` skill, the ten specialist subagents and the factory CLI itself, and preserves the factory's
 canonical workflow and CLI-owned durable state.
 
 Requires Claude Code with plugin support, Node.js 22 or newer, and git.
