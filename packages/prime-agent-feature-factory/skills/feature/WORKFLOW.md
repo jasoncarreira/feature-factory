@@ -1976,8 +1976,8 @@ HEAD, a branch name, or an unpersisted variable.
    exited zero, against the integration head as it stands. Then `work-reviewer` confirms each criterion
    maps to a real assertion, judging the whole integrated diff rather than any one slice's.
    On a single-slice run this is the last review before publication. A merged slice is never dispatched
-   again, so a production defect it finds goes to a remediation slice when it qualifies and otherwise
-   parks the run for an operator. Review it as the final reading it is.
+   again, so a defect it finds, in production source or only in tests, follows Post-merge finding routing:
+   a remediation slice when it qualifies, otherwise a park for an operator. Review it as the final reading it is.
    This Gate 3 observation is always fresh and independent. It uses the existing argv-tokenized
    `--test-cmd` path and overwrites canonical evidence at the current head.
 2. `implementation-validator` — the holistic pass across the whole diff, complementing per-slice

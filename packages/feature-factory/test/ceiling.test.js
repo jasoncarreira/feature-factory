@@ -213,7 +213,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
       // the only pass that catches them.
       "**Skipping it does not mean the integrated diff goes unread**, and nothing here should be read as",
       "defects in it, both real and both confirmed. What the skip removes is a duplicate *verdict* on a",
-      "again, so a production defect it finds goes to a remediation slice when it qualifies and otherwise",
+      "again, so a defect it finds, in production source or only in tests, follows Post-merge finding routing:",
 
       // Instruction only: reassess substantive progress, not category counts, before another retry.
       "a bounded, achievable remediation target for the next attempt, even when the design is fully decided.",
