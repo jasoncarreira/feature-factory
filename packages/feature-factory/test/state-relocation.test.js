@@ -67,6 +67,11 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
     "any unrecorded path\nor branch ref is a collision.",
     "--worktree \"$SLICE_WORKTREE\" --base \"$SLICE_BASE_REF\"",
     "A slice that needs a different base is a new slice.",
+    // Review of #419: a bootstrap refusal at observation is a setup problem with no verify log, and an
+    // exhausted unavailable has two diagnostics that both take the orderly exhaustion path.
+    "Read the evidence's `blocked_reason` instead: that is a\n   setup problem to fix, not a merit rejection of the slice.",
+    "refuses as `was unavailable twice` for the configured exit and as `exit status unavailable` when there",
+    "both take the orderly exhaustion path below when replay safety holds",
     "outside the slice's current\n   ownership (seeded paths plus authorized amendments)",
     "original paths\nas an unchanged prefix followed by the requested additions",
     "the resume command never amends paths,\nchanges `test_plan`, or reseeds the plan",

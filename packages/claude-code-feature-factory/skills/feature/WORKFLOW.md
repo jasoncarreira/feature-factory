@@ -1531,6 +1531,9 @@ Per slice:
    failing test, so the review rejects and the slice retries; an empty `test_plan` does not waive it. When
    `exit` is not 0, read `tail` or the log at `log_path` and give the failing part (the lint, format, or
    test failure) to the builder with the rejection, because otherwise the retry cannot see what to fix.
+   A declared `bootstrap` runs in the slice worktree before that verify; when it refuses, the verify never
+   runs and there is no `tail` or `log_path` for it. Read the evidence's `blocked_reason` instead: that is a
+   setup problem to fix, not a merit rejection of the slice.
    When a merge's tree is byte-identical to the slice commit whose repository verify passed, the
    post-merge verify reuses that result instead of running again, and its evidence names the slice commit
    in `reused_from`.
@@ -1622,7 +1625,9 @@ Per slice:
    After recording the merge, the CLI runs the configured `verify` in `INTEGRATION_WORKTREE` and writes
    canonical `evidence/test-verifier.json`. A result it cannot observe, or an exit equal to a configured
    `verify_unavailable_exit`, is `unavailable`, and it retries that once after re-proving the tree is
-   clean and unmoved; a second unavailable refuses as `was unavailable twice`.
+   clean and unmoved. Classify a second unavailable by the canonical evidence, not by one message: it
+   refuses as `was unavailable twice` for the configured exit and as `exit status unavailable` when there
+   was no numeric status, and both take the orderly exhaustion path below when replay safety holds.
    With `verify_scope: "integration"`, a merge, its replay, and a base sync run nothing until every slice is merged.
    An absent config preserves the old response and emits nothing new.
    An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.
