@@ -200,7 +200,7 @@ describe("ceiling — scope cannot grow without editing this file", () => {
 
       // Enforcement is in repository-config.js; these pin the contract it implements, because a `publish`
       // that is optional in code and still documented as required is the same defect one layer over.
-      "`publish` was required and invoked nowhere until this release, so every",
+      "`publish` contributes only the file candidate to the one Step 6 publishing",
       "The fully qualified `git push` above is factory-owned and unchanged for every resolved publishing",
       "as one shell command in `RUN_REPO` cwd with no stdin or positional arguments. Add exactly five values to",
       "`selected publishing command outcome indeterminate; re-observe whether the pull request exists before retry`;",

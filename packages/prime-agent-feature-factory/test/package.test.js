@@ -162,8 +162,8 @@ describe("Prime package contract", () => {
       "Prime's canonical-workflow load must precede the init invocation section, which is its real order");
     assert.match(skill, /This section adds no ordering\./u,
       "the Prime copy must say it adds no ordering, or it reads as a competing sequence");
-    const firstMatch = "Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; then missing or invalid required entries.";
-    const noOp = "When both bootstrap keys are absent, init and resume are exact no-ops for bootstrap: no execution, manifest fields, output, or response-shape change.";
+    const firstMatch = "Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `pr_draft`; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; missing or invalid required entries; invalid `publish`; invalid `max_retries`; invalid `mcp_servers`; invalid `verify_unavailable_exit`; then invalid `verify_scope`.";
+    const noOp = "Configured `bootstrap` runs only inside the CLI; the driver never executes it.";
     const checkBootstrapPolicy = (text) => {
       if (!text.includes(firstMatch)) throw new Error("bootstrap-first-match");
       if (!text.includes(noOp)) throw new Error("bootstrap-absence-no-op");

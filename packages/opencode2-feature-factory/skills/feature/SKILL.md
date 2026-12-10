@@ -261,9 +261,8 @@ The optional repository-owned file is `$O/.factory.json`:
 The root must be a JSON object with the two required own properties `resolve` and `verify`,
 plus only the optional own properties `publish`, `pr_draft`, `verify_timeout_ms`, `verify_unavailable_exit`, `verify_scope`, `bootstrap`,
 `bootstrap_timeout_ms`, `max_retries`, and `mcp_servers`. `resolve`, `verify`, `publish`, and `bootstrap` are command strings; every present
-command must be non-empty. `publish` was required and invoked nowhere until this release, so every
-consumer wrote a command that could not run. It is optional now and contributes only the file candidate
-to the one Step 6 publishing selection. Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win, so
+command must be non-empty. `publish` contributes only the file candidate to the one Step 6 publishing
+selection. Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win, so
 presence alone never executes this entry. There is no `publishing_identity` key: the account a run publishes as is a
 property of the environment it runs in, not of the repository, and a tracked file cannot hold two values
 for one repository published from both a maintainer's checkout and an automated host. A file carrying that
@@ -281,38 +280,24 @@ default, or `"integration"`. Slice observation and the post-merge verify below s
 
 Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `pr_draft`; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; missing or invalid required entries; invalid `publish`; invalid `max_retries`; invalid `mcp_servers`; invalid `verify_unavailable_exit`; then invalid `verify_scope`.
 
-Do not use the obsolete summary “Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; then missing or invalid required entries.” because it omits the earlier `pr_draft` check.
-
 `pr_draft` is a known key, and an invalid value outranks every timeout defect and missing required entry.
 The two bootstrap keys are known keys. Invalid `bootstrap` outranks missing required entries and every
 timeout defect, including an invalid or otherwise orphaned bootstrap timeout. An orphaned
 `bootstrap_timeout_ms` outranks its own invalid shape, and a valid bootstrap with an invalid timeout
 names only `bootstrap_timeout_ms`. Validate this order before executing `resolve`.
-The publishing identity is not read from this file and not resolved by the driver. `factory init` resolves
-it in code -- `--publishing-identity <account>` when passed, otherwise the inherited
-`FACTORY_PUBLISHING_IDENTITY` -- and refuses when neither supplies at least one character, creating no
-sandbox and no run. It records the resolved value immutably in `run.json`, and `status --json` reports it
-as `publishing_identity`. Bind `DECLARED_PUBLISHING_IDENTITY` from that reported value exactly as
-reported, without trimming, normalizing, case-folding, or reserializing it, and never re-resolve it from
-the environment, a file, or anything else.
-Do not tighten the existing non-whitespace validation to the observed-login grammar: `init` requires only
-that the value contain at least one character, and a declared account name that the observed-login grammar
-would reject is still a legitimate declaration to compare against.
-Never pass `--publishing-identity` from this workflow. The driver has no source for the value -- that is
-the point of resolving it in the CLI -- so the flag would be constructed from an unbound shell variable,
-expand to an empty argument, and be indistinguishable from an operator supplying one. `init` reads the
-inherited environment itself. The flag exists for an explicit human or scripted invocation that has a value
-to state.
-Because init refuses without one, every run created at or after 0.8.0 carries a nonempty value; a manifest
-written earlier may report `null`, which is the only case that skips the publishing-identity guards.
-Never derive this value from `gh`, the token, stored authentication, or Git configuration: an expectation
-read from the credential being checked would always match, and the guard would stop guarding.
-Credential values must not appear in the file; command strings may refer only to credentials supplied
-through inherited environment-variable names.
+The publishing identity is not read from this file and not resolved by the driver. `factory init`
+resolves it from `--publishing-identity <account>` or the inherited `FACTORY_PUBLISHING_IDENTITY` and
+refuses without one, creating no sandbox and no run; `status --json` reports it as `publishing_identity`.
+Bind `DECLARED_PUBLISHING_IDENTITY` from that reported value exactly as reported.
+Never pass `--publishing-identity` from this workflow. The driver has no source for the value, so the flag
+would expand to an empty argument. Never derive the value from `gh`, the token, stored authentication, or
+Git configuration: an expectation read from the credential being checked would always match, and the guard would stop guarding.
+Only a manifest written before 0.8.0 can report `null`, which is the only case that skips the
+publishing-identity guards. Credential values must not appear in the file; command strings may refer only
+to credentials supplied through inherited environment-variable names.
 
-An absent `$O/.factory.json` means no resolver is declared, per the absence rule below. It says nothing
-about the publishing identity, which comes from `init` rather than from this file, so a repository with no
-config file still carries a recorded identity and still runs every publishing-identity guard. If the path is present but malformed, do not execute any entry
+An absent `$O/.factory.json` means no resolver is declared, per the absence rule below; the publishing
+identity still comes from `init`. If the path is present but malformed, do not execute any entry
 and refuse exactly:
 
 > invalid factory config: .factory.json; no session or run created.

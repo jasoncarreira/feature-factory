@@ -63,11 +63,8 @@ Two principles make this a factory rather than a session workflow:
   what it saw. `work-reviewer` judges that record, never the prose.
 
 **Who may run which commands.** The active run driver owns every state-changing `factory` command for
-its run. Specialists do not manage the run. For them, the preserved compatibility
-claim reads: A subagent may read —
-`factory status <run-id> --json` to orient itself — and may never write. That quoted phrase names a
-command stem, not a runnable invocation: issue it only as
-`factory status "$R" --json --repo "$RUN_REPO"`. Builders retain only the implementation edits assigned
+its run. A specialist may read `factory status "$R" --json --repo "$RUN_REPO"` to orient itself and
+never writes. Builders retain only the implementation edits assigned
 to their slice. `factory observe` belongs to the driver that dispatched the builder, including a platform run driver observing its builders. A builder never observes its own work: the party being judged
 is not the party recording the evidence.
 
@@ -245,21 +242,17 @@ factory grant-retry "$R" "$SLICE_ID" --scope all [--max-retries "$N"] --reason "
 every pending later wave, but still reopens only `SLICE_ID`; it refuses while another slice is blocked.
 `all` raises by one unless `--max-retries N` sets the new run-wide limit
 directly; `N` must exceed the current limit. Choose `N` for the whole remaining plan: once granted, later
-rejections below it retry without another operator grant. Both scopes require `blocked@N` exactly at the current effective limit;
-a matching REJECT, evidence, immutable base and live clean branch head; the exact fresh lock owner; a
-complete current park snapshot; and immutable attempt-N review and evidence archives. A legacy run missing
-an archive gets a preparation-only refusal: publish the changed plane and invoke the grant again. They
-append the durable authorization, preserve worktree, branch and `base_ref`, clear only the live attempt-bound
-refs, and record `running@(N+1)` while top-level status and `terminal_result` remain parked.
+rejections below it retry without another operator grant. Both scopes require the slice `blocked` at
+exactly its current limit; the CLI checks the rest -- the matching REJECT and evidence, the fresh lock
+owner, a current park snapshot, the immutable attempt archives -- and its refusal names what is missing.
+A legacy run missing an archive is prepared on the first call: publish the snapshot and grant again. A
+grant records `running@(N+1)` for that slice only and leaves the run parked.
 
-The grant durably fences the old canonical snapshot before committing `run.json`, then removes it only
-when the manifest commit is proved. Restore and parked mutations refuse an interrupted fence; `factory
-snapshot` reconciles exact pre-commit or post-commit state under the run lock. Do not dispatch or resume yet. Republish the updated live plane, then require qualified status
-to report the refreshed `park_snapshot`, unchanged owner, the chosen new effective limit, and only the named
-slice at `running@(N+1)`. Only then run the ordinary explicit
-`factory resume "$R" --session "$SESSION_ID" --repo "$RUN_REPO"` and dispatch that attempt. Resume refreshes
-the staged workflow before its final snapshot check. A grant never invokes a specialist, unlocks, resumes,
-approves, merges, or publishes.
+Do not dispatch or resume yet. Republish the park snapshot, then require qualified status to report the
+refreshed `park_snapshot`, the unchanged owner, the chosen new effective limit, and only the named slice
+at `running@(N+1)`. Only then run the ordinary explicit
+`factory resume "$R" --session "$SESSION_ID" --repo "$RUN_REPO"` and dispatch that attempt. A grant
+never invokes a specialist, unlocks, resumes, approves, merges, or publishes.
 
 ### Operator base sync
 
@@ -321,14 +314,6 @@ which are the exact case-sensitive `--autonomous` and `--headless` tokens it con
 **admitted remainder**, the request bytes beginning at the first token it did not consume, preserved
 unchanged. This workflow never decides where that prefix ends. Placement is not a run mode.
 
-Defining a terminator here would contradict the skill that already applied one, and every option later
-added to a host would become request content on this side only. That is not hypothetical. `--base` and
-`--max-retries` were added to the host skills while this section still ended the prefix at the first
-non-mode token, so the two documents disagreed over whether `--max-retries 5 <run-id>` was an option
-pair or part of the run id. Read alone, this section silently derived the run id `max-retries-5-1606`;
-read alongside the skill, a driver correctly refused to run at all. Both documents governing the same
-bytes is the defect, so only one of them does.
-
 The rules below are host-independent and are stated over the admitted mode tokens and the admitted
 remainder.
 
@@ -344,10 +329,9 @@ remainder.
    - With no admitted mode token, omit `--mode`; existing `factory init` records
      `interactive`.
 
-Those three compatibility phrases name init command stems, not runnable invocations. The one runnable
-fresh-run invocation is the fully qualified command block in Step 0; copy that block rather than
-assembling init from the phrases here. It is the single factory invocation whose repository flag is
-`--repo "$O"`, and it ends with `--json`.
+The runnable fresh-run invocation is the command block in Step 0; copy it rather than assembling init
+from the mappings here. It is the one factory invocation whose repository flag is `--repo "$O"`, and it
+ends with `--json`.
 
 Repeated copies of one mode token are idempotent: the skill consumes them all and this workflow
 selects that mode once. A mode token the skill did not admit, standing after the first request token,
@@ -389,7 +373,7 @@ reporting anything:
 A park that completes only step 1 is an unreported park with no recovery evidence, which is the state
 this sequence exists to prevent. Verify step 2 the way an outside observer would: qualified status
 reports `park_snapshot` as the published path, or `null` when no snapshot exists. Status reports the path
-only while the snapshot is a complete copy of the live plane by the step 3 inventory — `factory.lock`
+only while the snapshot is a complete copy of the live plane — `factory.lock`
 excluded, since a heartbeat may land between the copy and the read — and its manifest still
 matches the live one byte for byte, so `null` also covers an interrupted or altered copy and a snapshot
 left by an earlier park: neither is evidence for this park. Publishing again is what makes it correspond.
@@ -413,9 +397,7 @@ The digest identifies recorded bytes, not proof that the decision was applied.
 The resume command refreshes the staged `WORKFLOW.md` from the current packaged contract before
 unparking; a copy failure leaves the run parked. After successful resume, read that staged workflow in
 full as part of verifying order 7, before reconciliation, dispatch, or applying decisions. Preserve the
-publishing-identity guard before order 8. For a driver still following an older staged contract, the
-operator may instruct this updated resume sequence, including reading the recorded decision and the
-current no-default-code-ceiling rule. This preserves run state and requires no migration or reset.
+publishing-identity guard before order 8.
 A park that asks a question the decision cannot answer -- one that changes the request itself, so the
 story or brief would have to be regenerated -- is still not fixed by resuming. Resume continues from the existing manifest and
 `status.next`; it does not re-resolve the issue, re-read `ISSUE_PAYLOAD`, or regenerate the story or
@@ -460,59 +442,15 @@ sandbox: the completed handoff is the only thing that archives it, and that hand
 `completed`. So anything that removed the sandbox destroyed the manifest, the approved gates, the ratified
 plan and every review verdict, leaving the run neither resumable nor reconstructable.
 
-`factory snapshot "$R" --repo "$O" --json` performs this publication and is the supported way to do it.
-The steps below remain the definition of what it does; a driver may run the command instead of carrying
-them out itself, and a supervisor that parked a run out-of-band **must** run it, because `factory
-terminal` alone completes step 1 of the park and leaves no recovery evidence. It refuses a run that is
-not parked, so it cannot record a live plane as a snapshot of a moment no resume can return to.
-
-Publish the live plane `P` to `$O/.factory/.parked/$R`. Inspect `$O/.factory` and `$O/.factory/.parked` with
-non-following metadata reads, creating each missing parent one directory at a time and requiring any present
-one to be a real directory rather than a symbolic link. Never write through a symlinked parent, and never
-write anywhere but under `$O/.factory/.parked`.
-
-**Publication has exactly one commit point: the rename that puts a verified staging tree onto the canonical
-path.** Every failure rule below is stated relative to it, because "leave the previous snapshot untouched"
-and "clean up the prior copy" are contradictory instructions once that rename has happened.
-
-1. **Preflight.** Require no entry at `$O/.factory/.parked/.staging-$R`. A residual
-   `$O/.factory/.parked/.prior-$R` is the trace of an earlier publication whose cleanup did not finish, not
-   a snapshot to preserve: remove it before staging, and if that removal fails, report it and stop without
-   touching the canonical snapshot or staging anything.
-2. **Stage.** Copy `P` to `.staging-$R`, preserving every entry, its mode, and symlinks as symlinks. `W` is
-   outside `P`; do not copy slice worktrees or any other part of `S`.
-3. **Verify.** Build source and destination inventories exactly as the completed archive does — every
-   entry's relative path, type and mode, a SHA-256 for each regular file, a link target for each symlink,
-   sorted lexically — and require exact equality, excluding only plane-root `factory.lock` and
-   `run-json.lock`. The first is session liveness and can change on a timer; the second is held by the
-   snapshot command to serialize publication with state transitions. The exclusions are those exact root
-   paths and nothing else: either name below the plane root is run state and must match. Qualified status
-   applies the same exact exclusions at a transition boundary. An unverified staging tree is never published.
-4. **Commit.** With no snapshot at the canonical path, rename `.staging-$R` onto it; that rename is the
-   commit point. With one present, first rename the canonical snapshot to `.prior-$R`, then rename
-   `.staging-$R` onto the canonical path; that second rename is the commit point. If the first rename
-   succeeds and the second fails, rename `.prior-$R` back onto the canonical path and report: nothing was
-   committed.
-5. **Before the commit point, no publication has occurred.** Any failure leaves the previous canonical
-   snapshot in place — restoring it from `.prior-$R` when it had already been moved — removes only
-   `.staging-$R`, and records the failure in the park report.
-6. **After the commit point, the published snapshot is authoritative and is never rolled back.** Removing
-   `.prior-$R` is cleanup, not part of publication: if it fails, report a cleanup warning naming the
-   residual path and leave the published snapshot exactly as committed. A later park removes that residual
-   at preflight, as step 1 requires.
-
-`.staging-$R` and `.prior-$R` cannot be run ids, so neither is ever a manifest candidate.
-
-Three properties make this safe to do at a park rather than only at completion:
-
-1. `.parked` cannot be a run id, so a snapshot never occupies the completed archive at `$O/.factory/$R` and
-   never becomes a manifest candidate. A run may park, resume, and later complete with its handoff archive
-   unaffected, and relaunching the same run id is not blocked by a snapshot left behind.
-2. It never touches `S`. The snapshot is a copy out; removal remains the completed handoff's guarded step
-   and nothing else's.
-3. A snapshot failure is reported and does not prevent or undo the park. Refusing to park because a copy
-   failed would leave `status: running` with nothing alive, which every health signal misreads — a worse
-   outcome than a missing snapshot.
+Publish it with `factory snapshot "$R" --repo "$O" --json`. It copies the live plane to
+`$O/.factory/.parked/$R`, verifies the copy, and commits it with a single rename, so a failure leaves the
+previous snapshot in place; it refuses a run that is not parked. A success can still return a non-null
+`residual` when cleanup of the previous copy failed after the commit: report the new `park_snapshot` and
+warn with the residual path, because `grant-retry` refuses while that residual remains. A supervisor that parked a run
+out-of-band must run it too, because the terminal transition alone completes step 1 of the park and leaves no
+recovery evidence. `.parked` cannot be a run id, so a snapshot never collides with the completed archive
+or a relaunch. A snapshot failure is reported and does not prevent or undo the park: refusing to park
+because a copy failed would leave `status: running` with nothing alive, which every health signal misreads.
 
 A snapshot is a restore input, not a live run: resume still operates only on a sandbox manifest. While `S`
 exists, never restore over it or treat the snapshot as authority over the live plane. If `S` is lost, fetch
@@ -602,9 +540,8 @@ The optional repository-owned file is `$O/.factory.json`:
 The root must be a JSON object with the two required own properties `resolve` and `verify`,
 plus only the optional own properties `publish`, `pr_draft`, `verify_timeout_ms`, `verify_unavailable_exit`, `verify_scope`, `bootstrap`,
 `bootstrap_timeout_ms`, `max_retries`, and `mcp_servers`. `resolve`, `verify`, `publish`, and `bootstrap` are command strings; every present
-command must be non-empty. `publish` was required and invoked nowhere until this release, so every
-consumer wrote a command that could not run. It is optional now and contributes only the file candidate
-to the one Step 6 publishing selection. Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win, so
+command must be non-empty. `publish` contributes only the file candidate to the one Step 6 publishing
+selection. Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win, so
 presence alone never executes this entry. There is no `publishing_identity` key: the account a run publishes as is a
 property of the environment it runs in, not of the repository, and a tracked file cannot hold two values
 for one repository published from both a maintainer's checkout and an automated host. A file carrying that
@@ -622,38 +559,24 @@ default, or `"integration"`. Slice observation and the post-merge verify below s
 
 Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `pr_draft`; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; missing or invalid required entries; invalid `publish`; invalid `max_retries`; invalid `mcp_servers`; invalid `verify_unavailable_exit`; then invalid `verify_scope`.
 
-Do not use the obsolete summary “Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; then missing or invalid required entries.” because it omits the earlier `pr_draft` check.
-
 `pr_draft` is a known key, and an invalid value outranks every timeout defect and missing required entry.
 The two bootstrap keys are known keys. Invalid `bootstrap` outranks missing required entries and every
 timeout defect, including an invalid or otherwise orphaned bootstrap timeout. An orphaned
 `bootstrap_timeout_ms` outranks its own invalid shape, and a valid bootstrap with an invalid timeout
 names only `bootstrap_timeout_ms`. Validate this order before executing `resolve`.
-The publishing identity is not read from this file and not resolved by the driver. `factory init` resolves
-it in code -- `--publishing-identity <account>` when passed, otherwise the inherited
-`FACTORY_PUBLISHING_IDENTITY` -- and refuses when neither supplies at least one character, creating no
-sandbox and no run. It records the resolved value immutably in `run.json`, and `status --json` reports it
-as `publishing_identity`. Bind `DECLARED_PUBLISHING_IDENTITY` from that reported value exactly as
-reported, without trimming, normalizing, case-folding, or reserializing it, and never re-resolve it from
-the environment, a file, or anything else.
-Do not tighten the existing non-whitespace validation to the observed-login grammar: `init` requires only
-that the value contain at least one character, and a declared account name that the observed-login grammar
-would reject is still a legitimate declaration to compare against.
-Never pass `--publishing-identity` from this workflow. The driver has no source for the value -- that is
-the point of resolving it in the CLI -- so the flag would be constructed from an unbound shell variable,
-expand to an empty argument, and be indistinguishable from an operator supplying one. `init` reads the
-inherited environment itself. The flag exists for an explicit human or scripted invocation that has a value
-to state.
-Because init refuses without one, every run created at or after 0.8.0 carries a nonempty value; a manifest
-written earlier may report `null`, which is the only case that skips the publishing-identity guards.
-Never derive this value from `gh`, the token, stored authentication, or Git configuration: an expectation
-read from the credential being checked would always match, and the guard would stop guarding.
-Credential values must not appear in the file; command strings may refer only to credentials supplied
-through inherited environment-variable names.
+The publishing identity is not read from this file and not resolved by the driver. `factory init`
+resolves it from `--publishing-identity <account>` or the inherited `FACTORY_PUBLISHING_IDENTITY` and
+refuses without one, creating no sandbox and no run; `status --json` reports it as `publishing_identity`.
+Bind `DECLARED_PUBLISHING_IDENTITY` from that reported value exactly as reported.
+Never pass `--publishing-identity` from this workflow. The driver has no source for the value, so the flag
+would expand to an empty argument. Never derive the value from `gh`, the token, stored authentication, or
+Git configuration: an expectation read from the credential being checked would always match, and the guard would stop guarding.
+Only a manifest written before 0.8.0 can report `null`, which is the only case that skips the
+publishing-identity guards. Credential values must not appear in the file; command strings may refer only
+to credentials supplied through inherited environment-variable names.
 
-An absent `$O/.factory.json` means no resolver is declared, per the absence rule below. It says nothing
-about the publishing identity, which comes from `init` rather than from this file, so a repository with no
-config file still carries a recorded identity and still runs every publishing-identity guard. If the path is present but malformed, do not execute any entry
+An absent `$O/.factory.json` means no resolver is declared, per the absence rule below; the publishing
+identity still comes from `init`. If the path is present but malformed, do not execute any entry
 and refuse exactly:
 
 > invalid factory config: .factory.json; no session or run created.
@@ -743,39 +666,17 @@ canonical issue URL to run `205`. These forms work only through that declaration
 
 #### Resolver and repository verification boundaries
 
-Do not create, write, merge, archive, or package `.factory.json`. It remains operator-owned:
-committed, so every clone and sandbox carries it, and refused by the privileged-path policy, so a run
-cannot widen its own configuration. It lived under the gitignored `.factory/` run directory until that proved unusable —
-`.factory/` is gitignored, so the file could not be committed and never reached a sandbox clone, which
-made the `verify` and `publish` entries unavailable and left this repository unable to resolve
-a reference from a fresh checkout. For configured resolver execution, add no helper module,
-command runner, parser service, plugin bridge, transport, protocol, or CLI command. Add no resolver
-cache, payload handoff, manifest or session
-field, generated asset, or `run.json` key. If a host adapter transfers execution to another run
-driver, that driver independently derives its own payload through this same policy; the adapter does
-not forward or persist the resolver payload. A configured resolver must therefore be deterministic and read-only.
+Do not create, write, merge, archive, or package `.factory.json`. It is operator-owned and committed, so
+every clone and sandbox carries it, and the privileged-path policy refuses it, so a run cannot widen its
+own configuration. A configured resolver must be deterministic and read-only: if a host adapter
+transfers execution to another driver, that driver applies this same policy to the unchanged admitted
+request itself, and the adapter never forwards resolver output. Use the resolver's ordinary shell result
+directly, with no timeout, retry, or fallback; the verify timeout and bounded retry below apply only to
+repository `verify`, and the bootstrap timeout only to CLI-owned init and explicit resume.
 
-The active run driver resolves once and retains non-empty stdout for the Gate 1 story. If a platform
-adapter transfers execution to another driver, both sides independently apply the policy to the
-unchanged admitted request; the receiving driver retains its own stdout and checks its exact `R`
-against the expected canonical ID before any CLI effect. The adapter never transports resolver stdout.
-
-For `resolve`, use the ordinary shell result directly. Add no stderr redirection or suppression rule,
-separate capture policy, output channel, buffering, truncation, redaction, output-size limit, timeout,
-retry, or fallback after any configured resolver result or failure. The verify timeout and bounded retry
-below apply only to repository `verify` shell attempts; the bootstrap timeout applies only to CLI-owned
-init and explicit resume. Neither applies to `resolve`, slice observation, or Gate 3 commands. Do not
-change platform placement, background-tool, title-association, or host-session behavior. Publication changes only through the optional Step 6 command below.
-
-`resolve` and `verify` are consumed now, and the run's recorded `publishing_identity` is compared at the
-guards below. Step 6 resolves exactly one publishing selection from inherited
-`FACTORY_PUBLISHING_COMMAND`, the optional `publish` entry, or the default, in the precedence defined
-below. Only a selected nondefault command replaces the driver's `gh pr create`; the factory-owned exact
-push and post-push identity guard remain unchanged.
-
-Configured `bootstrap` is consumed only by CLI-owned fresh init and explicit resume; the workflow consumer validates it but never executes it itself.
-
-Effective push-target capture and comparison are active through the package-owned <code>factory effective-push</code> command; they are not deferred to configured `publish`.
+Step 6 resolves exactly one publishing selection from inherited `FACTORY_PUBLISHING_COMMAND`, the
+optional `publish` entry, or the default; only a selected nondefault command replaces the driver's
+`gh pr create`. Configured `bootstrap` runs only inside the CLI; the driver never executes it.
 
 | Entry | Declared input | Return shape | Failure meaning | Current behavior |
 |---|---|---|---|---|
@@ -783,14 +684,6 @@ Effective push-target capture and comparison are active through the package-owne
 | `verify` | Ordinary shell step in the exact integration-worktree cwd with inherited environment; no structured stdin or factory-specific payload is defined. Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted. | Exit status is authoritative; stdout and stderr are routed to CLI stderr, informational, and unparsed | Zero means success; non-zero means repository verification failed; no numeric child status, or an exit equal to `verify_unavailable_exit`, means unavailable | Invoked after each newly recorded merge (with `verify_scope: "integration"`, only once every slice is merged) through `observe --repository-verify`, with at most two executions in that merge invocation. The timeout and retry never apply to resolver, slice, or Gate 3 commands. |
 | `publish` | Optional file candidate for the one Step 6 publishing selection. A nonblank inherited `FACTORY_PUBLISHING_COMMAND` selects its exact string; the same variable set empty or to whitespace selects the default; when the variable is unset this entry is selected if present, otherwise the default. A selected nondefault command runs as one shell step in `RUN_REPO` cwd, with no stdin or positional arguments and inherited environment plus exact `PR_BASE`, `FEATURE_BRANCH`, `PR_DRAFT`, `PR_TITLE`, and absolute `PR_BODY_FILE`. | Exit status is authoritative; the last nonempty stdout line must be an absolute HTTPS URL and becomes `PR_URL` | Zero plus that URL is recordable; any other result is indeterminate and parks before `factory pr` | The resolved selection replaces only `gh pr create`, after the factory-owned exact push and post-push identity guard. `factory pr` is unchanged and still records the URL. |
 | `publishing_identity` | No runtime input; read the value `status` reports for the run, recorded at init from `--publishing-identity` or the inherited `FACTORY_PUBLISHING_IDENTITY` | Exact case-sensitive string compared with the observed login | Absent at init refuses before any sandbox exists; mismatch or unobservable identity parks the run | Active at the three mandatory guards below; only a manifest written before 0.8.0 can report `null` and skip them. |
-
-When both bootstrap keys are absent, init and resume are exact no-ops for bootstrap: no execution, manifest fields, output, or response-shape change.
-
-Bootstrap cleanliness examines tracked worktree and index paths only; untracked dependency output is ignored.
-
-Bootstrap has an independent `900000` millisecond default and budget; it does not change resolver, verify, configured publish, effective-push, push, PR, or Gate 3 behavior.
-
-A successful configured attempt stores the exact command in `bootstrap_command` and the numeric result in paired `bootstrap_exit`.
 
 #### Remaining intake classification
 
@@ -850,9 +743,9 @@ Resume order 7 — invoke explicit factory resume with the verified owning sessi
 Resume order 8 — run only existing post-lock reconciliation for an already-recorded merge, its evidence, and repository verification.
 Resume order 9 — continue solely from the newly qualified status.next.
 
-For configured order 7, the CLI binds the exact raw `run.json` bytes, the validated parked manifest, a forward `updated_at`, and the exact fresh owner before running bootstrap while durable status remains `needs-human`. It reruns the command on every explicit resume. Before transition and again immediately before rename, it requires byte-identical `run.json`, semantic equality with the bound manifest, and the same owner with a nondecreasing heartbeat. Every factory-mediated claim, force-steal, refresh, and release holds `run-json.lock`, so owner writes serialize with the final manifest guard.
-
-A clean zero records the command and exit `0`, advances `updated_at`, and changes status to `running` while preserving progress and the historical terminal result. An ordinary failure with intact bindings records the exact command and integer or `null` result, advances `updated_at`, remains `needs-human`, preserves progress and the historical result, and refuses; a later explicit resume reruns bootstrap. Changed or malformed manifest bytes, or an absent, stale, or different owner, are binding loss rather than ordinary failure: preserve current bytes and ownership, add no bootstrap evidence, and do not unpark.
+With a configured `bootstrap`, explicit resume reruns it before unparking. A clean zero records it and
+resumes; a failure records the result, keeps the run parked, and refuses, and a later resume runs it
+again.
 
 When the operator supplies a decision, optionally use the qualified decision command above after order 6 verifies the fresh
 owner and unchanged parked result, before order 7's explicit resume. Re-read qualified status and the
@@ -911,7 +804,12 @@ intervene between the verified running/same-owner result and that guard, or betw
 and reconciliation. A pre-0.8.0 manifest reporting `null` preserves the nine orders without adding an operation.
 The refreshed workflow read belongs to order 7 verification, before this boundary.
 
-For order 1 require the intended run ID, a valid manifest, recorded branch and mode, current parked status, and the original terminal result. Order 2 stays after selection and containment and before effective-push proof. Order 3 never absorbs containment, binding, or the post-selection exact-ref guard. During order 4 preserve every existing exact-ref recheck and the stated provenance sequence. No unrelated observation or effect occurs between order 5 and claim or justified steal. Order 6 requires `lock_session === SESSION_ID`, a fresh lock, unchanged parked status, and a terminal result deeply equal to the one first observed. Invoke `factory resume "$R" --session "$SESSION_ID" --repo "$RUN_REPO"` for order 7 — the same session order 6 just verified as the fresh owner — then require that owner unchanged. Resume refuses without it, and refuses a lock that is absent, stale, or held by anyone else. Order 8 may replay only the existing recorded-merge reconciliation path and must not move pre-lock proofs across the lock boundary. Order 9 uses only the newly qualified next action for workflow progress, but before its first matching specialist dispatch it must apply the preserved infrastructure-reason guard above; it never treats explicit resume or the count reset as no-start proof.
+Order 1 requires the intended run ID, a valid manifest, recorded branch and mode, current parked status,
+and the original terminal result. Order 6 requires `lock_session === SESSION_ID`, a fresh lock, unchanged
+parked status, and a terminal result deeply equal to the one first observed; order 7's resume uses that
+same session and refuses any other. Order 8 replays only the existing recorded-merge reconciliation. Before
+its first matching specialist dispatch, order 9 applies the infrastructure-reason guard above; explicit
+resume and the count reset are never no-start proof.
 
 If resume refuses after claim or the run later reparks, quiesce builders, tools, specialist tasks, and
 heartbeat loops. Qualify the intended retained run again before reporting the stop. If it is still parked
@@ -1022,37 +920,26 @@ by running exactly the command below, command first, including each bracketed fl
 is present. Do not reconstruct this command from prose anywhere in this document: the block is the only
 shape, and every host skill carries it verbatim because a driver must run it before this file exists.
 
-Two properties of it are not guesses. Init is the one factory command whose repository flag is the
-operator repository `$O` rather than `$RUN_REPO`, because `RUN_REPO` does not exist until this response
-binds it. And `--json` is mandatory and terminal: without it a successful init still changes state and
-publishes `run.json`, but this workflow binds paths only from a JSON response, repeating init is
-forbidden, and the run can then do nothing but stop -- a live sandbox with `status: running` and no
-driver, which is the worst outcome this document has.
+Init is the one factory command whose repository flag is `$O`, because `RUN_REPO` does not exist until
+its response binds it. `--json` is mandatory: this workflow binds paths only from the JSON response and
+never repeats init, so an init without it leaves a live sandbox with no driver.
 
 ```sh
 INIT_RESPONSE="$(factory init "$R" --branch "$FEATURE_BRANCH" [--worktree "$WORKTREE"] [--pr-base "$PR_BASE"] [--issue "$KEY"] [--mode "$MODE"] [--max-retries "$MAX_RETRIES"] --repo "$O" --json)"
 ```
 
-The init request pre-reserves the deterministic sandbox, performs exactly one
-`git clone --local -- O S`, completes the physical containment proof, and only then publishes
-`run.json`. The prepublication sequence completes the physical containment proof, resolves the qualified seed, and
-creates and proves the recorded feature branch. It also observes the PR base and lets the CLI parse and,
-when declared, execute the cloned sandbox's bootstrap. The CLI submits the exact command unchanged with `shell: true`, inherited environment and
-stdin, and cwd exactly `S`; child stdout and stderr both route to CLI stderr so `init --json` stdout stays
-exactly one response object. It observes tracked worktree and index paths after every execution and
-refuses unobservable state before dirty paths, then dirty paths before unavailable or nonzero exit.
-Only clean numeric zero publishes paired manifest evidence and makes the run usable before any gate or
-slice work. The skill does not construct or prove the sandbox. It never executes bootstrap itself. A failed, timed-out,
-dirty, or unobservable configured init emits no JSON stdout and leaves `run.json` absent.
-A refused or uncertain init retains its
-reported state and path for inspection; do not substitute another destination or repeat init. Only a
-successful JSON response selects paths. Bind `RUN_REPO` from its exact canonical `sandbox_path`,
-`RUN_DIR` from its exact absolute `run_dir`, `FEATURE_BRANCH` from its exact `branch`, the integration
-worktree by resolving its exact `worktree` under `RUN_REPO`, and `PR_BASE` from its exact `pr_base`.
-Then bind `RUN_MANIFEST` and `SLICE_ROOT` from those returned roots as above. Reject a missing, extra,
-relative, escaping, mismatched, or unobservable response value.
-
-A configured fresh-init failure retains the deterministic sandbox, emits no init JSON stdout, and leaves `run.json` absent.
+Init clones `O` into the deterministic sandbox, creates and proves the recorded feature branch, runs any
+configured bootstrap there, and only then publishes `run.json`. The skill does not construct or prove the sandbox.
+A refused or uncertain init selects nothing. Preserve the reported state and path, inspect or qualify it,
+and do not select paths without a successful JSON response;
+do not substitute another destination or repeat init.
+Only a configured bootstrap that fails during fresh init guarantees `run.json` is absent: a refusal can
+preserve an existing manifest, and a lost response can follow publication.
+Only a successful JSON response selects paths.
+Bind `RUN_REPO` from its exact canonical `sandbox_path`, `RUN_DIR` from its exact absolute `run_dir`,
+`FEATURE_BRANCH` from its exact `branch`, the integration worktree by resolving its exact `worktree` under
+`RUN_REPO`, and `PR_BASE` from its exact `pr_base`. Then bind `RUN_MANIFEST` and `SLICE_ROOT` from those
+returned roots as above. Reject a missing, extra, relative, escaping, mismatched, or unobservable response value.
 
 Immediately after fresh selection, and immediately after every sandbox resume selection, recheck
 `FEATURE_REF` in `O` with the same exact ref-absent requirement. This post-selection guard runs before
@@ -1069,14 +956,10 @@ The package-owned command captures, configures when authorized, recaptures, and 
 shell. Never persist a captured target, write it to the manifest or an artifact, log or echo it, or
 interpolate it into a refusal message or an error's cause chain.
 
-These are the bounded properties actually implemented, and the boundary is worth stating exactly.
-`bootstrap` configures the sandbox with `git config`, which places the target in that child's argv,
-where process inspection can read it while the command runs. There is no non-argv route: `git config`
-has no stdin-based setter, and `git remote set-url` and `git -c` are argv too. So this is **not** a
-guarantee that a captured target is never observable — only that the factory does not persist, log, or
-attach it to a diagnostic. It holds because these targets carry no credential: the measured operator
-target is a plain URL, and the token reaches git through the credential helper. If that ever changes,
-the argv transport has to be solved before this guard can be trusted with a credential-bearing value.
+This is not a guarantee that a target is unobservable -- bootstrap configures the sandbox through `git
+config`, whose argv process inspection can read -- only that the factory never persists, logs, or attaches
+it to a diagnostic. That holds because these targets carry no credential; the token reaches git through
+the credential helper.
 
 Classify bootstrap-pending only by directly validated state: run status `running`; `created_at` exactly
 equals `updated_at`; gates, steps, and slices are empty; validator, terminal result, PR URL, and plan

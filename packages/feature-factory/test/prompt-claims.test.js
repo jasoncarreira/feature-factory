@@ -113,8 +113,6 @@ const NEEDS_HUMAN_PROSE = [
   // parking remains for what that route refuses; the forbidden claim is still the implied reopen.
   ["nogo-production", "tests, goes to a **remediation slice** when it qualifies (see \"Remediation slice\"),", "reopen the merged slice"],
   ["gate-restart", "After an autonomous needs-human gate stop, explicitly resume only after the existing pre-lock and ownership checks pass.", "start a replacement run"],
-  ["bootstrap-resume-parked", "For configured order 7, the CLI binds the exact raw `run.json` bytes, the validated parked manifest, a forward `updated_at`, and the exact fresh owner before running bootstrap while durable status remains `needs-human`.", "bootstrap changes durable status before execution"],
-  ["bootstrap-resume-failure", "An ordinary failure with intact bindings records the exact command and integer or `null` result, advances `updated_at`, remains `needs-human`, preserves progress and the historical result, and refuses; a later explicit resume reruns bootstrap.", "discards the historical result"],
   ["malformed-slice-output", "either record, park top-level `needs-human` through the common procedure instead of fabricating authority for", "continue at N+1"],
   ["slice-plan-conflict", "top-level `needs-human` through the common procedure with the diagnosis below.", "mark the slice blocked"],
   ["identity-park", "factory terminal \"$R\" needs-human --reason <REASON_TOKEN> --repo \"$RUN_REPO\"", "completed"],
@@ -153,15 +151,7 @@ const RESUME_ORDER = [
 
 const BOOTSTRAP_POLICY_FRAGMENTS = [
   "Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `pr_draft`; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; missing or invalid required entries; invalid `publish`; invalid `max_retries`; invalid `mcp_servers`; invalid `verify_unavailable_exit`; then invalid `verify_scope`.",
-  "Configured `bootstrap` is consumed only by CLI-owned fresh init and explicit resume; the workflow consumer validates it but never executes it itself.",
-  "When both bootstrap keys are absent, init and resume are exact no-ops for bootstrap: no execution, manifest fields, output, or response-shape change.",
-  "Bootstrap cleanliness examines tracked worktree and index paths only; untracked dependency output is ignored.",
-  "Bootstrap has an independent `900000` millisecond default and budget; it does not change resolver, verify, configured publish, effective-push, push, PR, or Gate 3 behavior.",
-  "A successful configured attempt stores the exact command in `bootstrap_command` and the numeric result in paired `bootstrap_exit`.",
-  "A configured fresh-init failure retains the deterministic sandbox, emits no init JSON stdout, and leaves `run.json` absent.",
-  "For configured order 7, the CLI binds the exact raw `run.json` bytes",
-  "Every factory-mediated claim, force-steal, refresh, and release holds `run-json.lock`",
-  "A clean zero records the command and exit `0`",
+  "Configured `bootstrap` runs only inside the CLI; the driver never executes it.",
   "child stdout and stderr both routed to CLI stderr",
   "immediately before every configured `verify` execution in the tree that verify runs in",
   "Never invoked by the resolver, effective push, publication, or a replay that reuses recorded verify evidence.",
@@ -183,7 +173,7 @@ const BOOTSTRAP_POLICY_CONTRACTS = [
   ["invalid-bootstrap-refusal", "invalid factory config: .factory.json entry 'bootstrap' must be a non-empty string; no session or run created.", (text) => text.includes("invalid factory config: .factory.json entry 'bootstrap' must be a non-empty string; no session or run created.")],
   ["orphan-timeout-refusal", "invalid factory config: .factory.json entry 'bootstrap_timeout_ms' requires a declared bootstrap command; no session or run created.", (text) => text.includes("invalid factory config: .factory.json entry 'bootstrap_timeout_ms' requires a declared bootstrap command; no session or run created.")],
   ["invalid-timeout-refusal", "invalid factory config: .factory.json entry 'bootstrap_timeout_ms' must be a positive integer; no session or run created.", (text) => text.includes("invalid factory config: .factory.json entry 'bootstrap_timeout_ms' must be a positive integer; no session or run created.")],
-  ["timeout-boundary", "below apply only to repository `verify` shell attempts; the bootstrap timeout applies only to CLI-owned", (text) => /verify timeout and bounded retry\nbelow apply only to repository `verify` shell attempts; the bootstrap timeout applies only to CLI-owned\ninit and explicit resume/u.test(text)],
+  ["timeout-boundary", "repository `verify`, and the bootstrap timeout only to CLI-owned init and explicit resume.", (text) => /the verify timeout and bounded retry below apply only to\nrepository `verify`, and the bootstrap timeout only to CLI-owned init and explicit resume\./u.test(text)],
 ];
 
 const INFRASTRUCTURE_POLICY_CONTRACTS = [
@@ -1354,7 +1344,7 @@ const CLAIMS = [
   {
     id: "scaffold-only-sandbox-is-retained",
     file: "WORKFLOW.md",
-    fragment: "A refused or uncertain init retains its\nreported state and path for inspection; do not substitute another destination or repeat init.",
+    fragment: "do not substitute another destination or repeat init.",
     expect: "refused",
     matches: /sandbox destination '.*\.factory-sandboxes\/app-1' already exists without a manifest; it was not reused, changed, or deleted/u,
     act(repo) {
@@ -1372,7 +1362,7 @@ const CLAIMS = [
   {
     id: "new-status-exposes-pr-base",
     file: "WORKFLOW.md",
-    fragment: "Only a\nsuccessful JSON response selects paths.",
+    fragment: "Only a successful JSON response selects paths.",
     expect: "allowed",
     matches: /pr_base: feature/u,
     act(repo) {
@@ -1506,11 +1496,9 @@ const CLAIMS = [
       const boundaries = /#### Resolver and repository verification boundaries\n\n([\s\S]*?)\n\n#### Remaining intake classification/u.exec(prose)?.[1] ?? "";
       const checkPublishingIdentityConfig = (text) => {
         assert.ok(text.includes("The publishing identity is not read from this file and not resolved by the driver."));
-        assert.match(text, /`factory init` resolves\s+it in code -- `--publishing-identity <account>` when passed, otherwise the inherited\s+`FACTORY_PUBLISHING_IDENTITY`/u);
-        assert.match(text, /Do not tighten the existing non-whitespace validation to the observed-login grammar/u);
-        assert.match(text, /It says nothing\s+about the publishing identity, which comes from `init` rather than from this file, so a repository with no\s+config file still carries a recorded identity and still runs every publishing-identity guard/u);
-        assert.match(text, /`resolve` and `verify` are consumed now, and the run's recorded `publishing_identity` is compared at the\s+guards below\. Step 6 resolves exactly one publishing selection[\s\S]*Only a selected nondefault command replaces the driver's `gh pr create`; the factory-owned exact\s+push and post-push identity guard remain unchanged\./u);
-        assert.match(text, /Effective push-target capture and comparison are active through the package-owned <code>factory effective-push<\/code> command; they are not deferred to configured `publish`\./u);
+        assert.match(text, /`factory init`\s+resolves it from `--publishing-identity <account>` or the inherited `FACTORY_PUBLISHING_IDENTITY`/u);
+        assert.match(text, /the publishing\s+identity still comes from `init`/u);
+        assert.match(text, /Step 6 resolves exactly one publishing selection from inherited `FACTORY_PUBLISHING_COMMAND`/u);
         assert.match(text, /`publishing_identity` \| No runtime input; read the value `status` reports for the run, recorded at init[\s\S]*Active at the three mandatory guards below; only a manifest written before 0\.8\.0 can report `null` and skip them/u);
         assert.doesNotMatch(text, /remains deferred to #224|push-target migration is deferred|`publish` and `publishing_identity` remain deferred|consumption is deferred to #216/u);
       };
@@ -1525,10 +1513,8 @@ const CLAIMS = [
       }
       for (const marker of [
         "The publishing identity is not read from this file and not resolved by the driver.",
-        "Do not tighten the existing non-whitespace validation",
-        "It says nothing",
+        "identity still comes from `init`",
         "Step 6 resolves exactly one publishing selection",
-        "Effective push-target capture and comparison are active through the package-owned <code>factory effective-push</code> command",
         "Active at the three mandatory guards below",
       ]) assert.throws(() => checkPublishingIdentityConfig(prose.replace(marker, "")));
       assert.match(prose, /There is no `publishing_identity` key: the account a run publishes as is a\s+property of the environment it runs in, not of the repository/u);
@@ -1574,9 +1560,9 @@ const CLAIMS = [
       // makes that vendor the factory's default again, which is what this change exists to end.
       assert.doesNotMatch(prose, /\bgh\s+(?:repo|issue)\b/u);
       assert.doesNotMatch(prose, /https:\/\/github\.com\/<owner>\/<repo>\/issues/u);
-      assert.match(boundaries, /Add no resolver\ncache, payload handoff, manifest or session\nfield, generated asset, or `run\.json` key/u);
-      assert.match(boundaries, /For `resolve`, use the ordinary shell result directly[\s\S]*no stderr redirection or suppression rule,[\s\S]*timeout,\nretry, or fallback after any configured resolver result or failure/u);
-      assert.match(boundaries, /Step 6 resolves exactly one publishing selection from inherited\s+`FACTORY_PUBLISHING_COMMAND`, the optional `publish` entry, or the default[\s\S]*Only a selected nondefault command replaces/u);
+      assert.match(boundaries, /A configured resolver must be deterministic and read-only[\s\S]*the adapter never forwards resolver output/u);
+      assert.match(boundaries, /Use the resolver's ordinary shell result\s+directly, with no timeout, retry, or fallback/u);
+      assert.match(boundaries, /Step 6 resolves exactly one publishing selection from inherited `FACTORY_PUBLISHING_COMMAND`, the\s+optional `publish` entry, or the default; only a selected nondefault command replaces/u);
       assert.match(boundaries, /`verify` \| Ordinary shell step in the exact integration-worktree cwd with inherited environment[\s\S]*Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted[\s\S]*at most two executions in that merge invocation[\s\S]*timeout and retry never apply to resolver, slice, or Gate 3 commands/u);
       // The selection contract is only coherent if execution reads the RESOLVED selection. Review caught
       // the first attempt keying execution on the file while precedence lived in a separate paragraph, so
@@ -1639,7 +1625,7 @@ const CLAIMS = [
       assert.match(packageReadme, /`publishing_identity` is a recorded run field reported by `status`, resolved by `init` from a flag or the environment\. The independent `factory effective-push` command adds no state or flag\./u);
       assert.doesNotMatch(packageReadme, /#224|push-target migration is deferred|only `publish` remains deferred/u);
       assert.match(prose, /Every host adapter and run driver uses the following same\nconfigured-or-absent policy/u);
-      assert.match(prose, /adapter transfers execution to another run\ndriver, that driver independently derives its own payload through this same policy/u);
+      assert.match(prose, /transfers execution to another driver, that driver applies this same policy to the unchanged admitted\s+request itself/u);
       assert.match(prose, /uses its own non-empty resolver stdout unchanged as `ISSUE_PAYLOAD`, requires exact equality between its\nderived `R` and the adapter-provided expected canonical ID before its first `factory` command/u);
       assert.match(prose, /configured exit-zero, zero-byte result may therefore classify a bare integer as ordinary prose/u);
       for (const postMergeClaim of [
@@ -1665,10 +1651,8 @@ const CLAIMS = [
         "every pending later wave, but still reopens only `SLICE_ID`; it refuses while another slice is blocked.",
         "`all` raises by one unless `--max-retries N` sets the new run-wide limit",
         "Choose `N` for the whole remaining plan: once granted, later",
-        "an archive gets a preparation-only refusal: publish the changed plane and invoke the grant again.",
-        "The grant durably fences the old canonical snapshot before committing `run.json`, then removes it only",
-        'Do not dispatch or resume yet. Republish the updated live plane, then require qualified status',
-        "the staged workflow before its final snapshot check.",
+        "A legacy run missing an archive is prepared on the first call: publish the snapshot and grant again.",
+        "Do not dispatch or resume yet. Republish the park snapshot, then require qualified status to report the",
         "start the replacement slice branch at that exact historical",
         "terminalize `partial`. The parked snapshot and retained lock are what make a later audited grant",
       ];

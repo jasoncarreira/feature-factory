@@ -39,7 +39,7 @@ describe("OpenCode skill adapter", () => {
     assert.ok(canonicalRegion.includes("rev-parse --show-toplevel") && canonicalRegion.includes("Require an absolute, nonempty `O`"),
       "the bound region must span the `O` derivation, or the copy cannot locate the repository config");
     const checkPublishSelection = (text) => {
-      if (!/`publish` was required and invoked nowhere until this release[\s\S]*contributes only the file candidate\s+to the one Step 6 publishing selection[\s\S]*Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win[\s\S]*presence alone never executes this entry/u.test(text)) {
+      if (!/`publish` contributes only the file candidate to the one Step 6 publishing\s+selection[\s\S]*Inherited `FACTORY_PUBLISHING_COMMAND` or the default may win[\s\S]*presence alone never executes this entry/u.test(text)) {
         throw new Error("publish-selection-candidate");
       }
     };
@@ -215,8 +215,8 @@ describe("OpenCode skill adapter", () => {
     }
     assert.deepEqual(bundledWorkflow, canonicalWorkflow);
     const workflow = bundledWorkflow.toString("utf8");
-    const firstMatch = "Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; then missing or invalid required entries.";
-    const noOp = "When both bootstrap keys are absent, init and resume are exact no-ops for bootstrap: no execution, manifest fields, output, or response-shape change.";
+    const firstMatch = "Validation refuses the first matching defect in this order: unreadable or invalid JSON, a non-object root, or unknown keys; invalid `pr_draft`; invalid `bootstrap`; `bootstrap_timeout_ms` without `bootstrap`; invalid `bootstrap_timeout_ms`; invalid `verify_timeout_ms`; missing or invalid required entries; invalid `publish`; invalid `max_retries`; invalid `mcp_servers`; invalid `verify_unavailable_exit`; then invalid `verify_scope`.";
+    const noOp = "Configured `bootstrap` runs only inside the CLI; the driver never executes it.";
     const checkBootstrapPolicy = (text) => {
       if (!text.includes(firstMatch)) throw new Error("bootstrap-first-match");
       if (!text.includes(noOp)) throw new Error("bootstrap-absence-no-op");
