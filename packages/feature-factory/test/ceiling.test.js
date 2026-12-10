@@ -211,8 +211,8 @@ describe("ceiling — scope cannot grow without editing this file", () => {
       // reading. mimir's chainlink-1304 merged one slice clean and the test-verifier review then found
       // two real production defects in it, so a wording that calls the re-read valueless invites cutting
       // the only pass that catches them.
-      "**Skipping it does not mean the integrated diff goes unread**, and nothing here should be read as",
-      "defects in it, both real and both confirmed. What the skip removes is a duplicate *verdict* on a",
+      "**Skipping it does not mean the integrated diff goes unread**: Step 1's `work-reviewer` pass over",
+      "slice's own. What the skip removes is a duplicate *verdict* on a subject that does not exist.",
       "again, so a defect it finds, in production source or only in tests, follows Post-merge finding routing:",
 
       // Instruction only: reassess substantive progress, not category counts, before another retry.

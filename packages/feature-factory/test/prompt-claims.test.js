@@ -1149,7 +1149,7 @@ const CLAIMS = [
   {
     id: "merge-needs-two-parents",
     file: "WORKFLOW.md",
-    fragment: "refuses a merge commit that does not have exactly two parents",
+    fragment: "which is the integration branch only when there are two parents; the CLI",
     expect: "refused",
     matches: /has 1 parent; a slice merge must be a two-parent merge \(use --no-ff\)/u,
     act(repo) {
@@ -1685,7 +1685,7 @@ const CLAIMS = [
   ...[
     {
       id: "repository-verify-integration-worktree",
-      fragment: "runs that unchanged ordinary shell command in `INTEGRATION_WORKTREE` with inherited environment and",
+      fragment: "After recording the merge, the CLI runs the configured `verify` in `INTEGRATION_WORKTREE` and writes",
     },
     {
       id: "post-merge-unavailable-is-the-only-replay-class",
