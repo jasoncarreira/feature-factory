@@ -3,6 +3,34 @@
 Repository-only change record. Every package is pre-1.0 and, from 0.7.0, releases in lockstep: one
 version across the workspace, with each adapter pinning the exact factory version it ships beside.
 
+## 0.15.0
+
+A simplification release: the driver contract gets shorter, one specialist and one CLI command go away, and
+no run outcome changes. Prompted by Anthropic's "unhobbling agent harnesses" guidance (remove structure that
+compensated for weaker models; keep what enforces a boundary or checks finished work).
+
+- **The driver writes the issue story; `story-reader` is gone.** With a resolver payload, the run driver writes
+  `artifacts/story.md` itself: it normalizes without adding requirements, writes the "As a … so that …"
+  sentence only when the issue supports it (otherwise records it as a gap), passes links through verbatim,
+  and lists gaps for the spec. A ticket key recognized without a payload is still an existing ticket: the
+  story comes from the request, with no lookup and no replacement ticket. Only a request with neither goes to
+  `story-writer`. Ten specialists remain; an operator profile keyed `story-reader` is now ignored (#416).
+- **The post-merge test-only repair journal and `factory reverify-repair` are retired.** No run in 87 across
+  three projects ever wrote a journal, while remediation slices carried every post-merge fix through review.
+  Every qualifying post-merge failure, including a failed verify fixed only in tests, now opens a remediation
+  slice with `--finding evidence/test-verifier.json`; nothing is repaired on the integration branch itself.
+  Gate 3 requires ordinary `test-verifier` evidence at the current head. 505 production lines removed (#417).
+- **WORKFLOW.md is about a fifth shorter (29.5k -> 24.4k words).** Incident history, text addressed to
+  implementers rather than the driver, restated passages, and step-by-step copies of what the CLI already
+  does (snapshot publication, merge-proof and verify internals, init and resume internals) are cut or
+  collapsed to "run the command; act on its result". Every command, decision, and exact string the driver
+  uses is kept, and recovery distinctions review flagged are pinned: an uncertain init is preserved and
+  inspected, never retried; a snapshot `residual` is reported; a bootstrap refusal at observation is read
+  from `blocked_reason`; both exhausted-unavailable diagnostics take the orderly path; and Step 6's park
+  checks top-level `needs-human` before releasing the lock (#418, #419, #420).
+- **Breaking:** `factory reverify-repair` no longer exists, and a run holding a `post-merge-repairs.md`
+  journal has no publication path on 0.15.0. Finish or discard any such run on 0.14.3 first.
+
 ## 0.14.3
 
 - **`verify` can run on CI.** Projects are moving their full suite to CI because local runs queue on a shared
