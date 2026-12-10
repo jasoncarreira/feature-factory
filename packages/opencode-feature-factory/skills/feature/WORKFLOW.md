@@ -1990,9 +1990,11 @@ is exactly one fixed Step 0 refusal followed by exactly one LF. Remove only that
 `PRE_QUOTING_REASON` to the resulting already-redacted ASCII refusal; never include child diagnostics,
 subprocess output, a target, or an error cause. Then park exactly as *Publishing identity enforcement*
 does, in every mode: quiesce every builder, tool, background task, and heartbeat call; transport
-`PRE_QUOTING_REASON` with the same single-quote encoding as the sole `--reason`; require the persisted
-reason byte-for-byte equal to it and the same verified owner; release only that owner; and prove the lock
-absent with null owner. Retain every other state field, the sandbox, and the repository.
+`PRE_QUOTING_REASON` with the same single-quote encoding as the sole `--reason`; require qualified status
+to show top-level `status: needs-human`, the persisted
+reason byte-for-byte equal to it, and the same verified owner -- a `running` run can keep a historical
+parked result, so the reason and owner alone do not prove this run is parked; only then release only
+that owner, and prove the lock absent with null owner. Retain every other state field, the sandbox, and the repository.
 Perform no publishing-identity observation, push, `gh` command, `factory pr`, Step 7 handoff, cleanup, or
 other effect. If parking, reason or owner verification, release, or unlock verification fails, report
 only `Outcome: retained-lock-error` with no parked-success or resumability claim.

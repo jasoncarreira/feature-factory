@@ -542,7 +542,9 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
   required(publication, distinctRefusal, "Step 6 refusal lifecycle");
   assert.match(publication, /nonzero result from the command below[\s\S]*stdout is empty and stderr\s+is exactly one fixed Step 0 refusal followed by exactly one LF[\s\S]*bind\s+`PRE_QUOTING_REASON` to the resulting already-redacted ASCII refusal/u);
   assert.match(publication, /park exactly as \*Publishing identity enforcement\*\s+does, in every mode: quiesce every builder, tool, background task, and heartbeat call; transport\s+`PRE_QUOTING_REASON` with the same single-quote encoding as the sole `--reason`/u);
-  assert.match(publication, /require the persisted\s+reason byte-for-byte equal to it and the same verified owner; release only that owner; and prove the lock\s+absent with null owner/u);
+  // Review of #420: a `running` run can keep a historical needs-human terminal result, so the top-level status
+  // must be checked before release; the reason and owner alone do not prove the run is parked.
+  assert.match(publication, /require qualified status\s+to show top-level `status: needs-human`, the persisted\s+reason byte-for-byte equal to it, and the same verified owner[\s\S]*only then release only\s+that owner, and prove the lock absent with null owner/u);
   assert.match(publication, /Perform no publishing-identity observation, push, `gh` command, `factory pr`, Step 7 handoff, cleanup, or\s+other effect/u);
   assert.match(effectiveProof, /permit only `factory status "\$R" --json --repo "\$RUN_REPO"`[\s\S]*stop before branch handling/u);
   assert.doesNotMatch(effectiveProof, /factory terminal|factory lock|needs-human/u);

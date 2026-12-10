@@ -125,6 +125,8 @@ const NEEDS_HUMAN_PROSE = [
   ["production-defect", "Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself", "a production defect requires a new run"],
   ["path-amendment", "park `needs-human` with that diagnosis; only the verified owner may use the optional", "resume silently widens ownership"],
   ["retry-exhaustion-park", "enters the common parked-stop procedure as top-level `needs-human`; retry exhaustion never terminalizes the", "retry exhaustion is never resumable"],
+  // Review of #420: Step 6's push-mismatch park releases the lock only after top-level status shows the park.
+  ["step-six-park-status", "to show top-level `status: needs-human`, the persisted", "release the lock before the run is parked"],
   ["generic-stop", "Use terminal needs-human only to park a running envelope; use explicit factory resume after the cause is fixed.", "terminal needs-human is a final outcome"],
   ["generic-retention", "A top-level needs-human sandbox stays retained while parked and continues only after explicit factory resume.", "retained needs-human cannot continue"],
   ["handoff", "Completed handoff remains final, while top-level needs-human is parked and requires explicit factory resume.", "needs-human is excluded from resume"],
