@@ -130,17 +130,12 @@ test("AC2/AC3/AC8/AC11/AC13/AC14 relocate state and slices while preserving proo
   assert.deepEqual(commands.filter((entry) => /--repo "\$O"/u.test(entry)),
     [...nonSelectedRepositoryShapes].filter((entry) => entry.includes('--repo "$O"')));
   assert.ok(commands.includes([...nonSelectedRepositoryShapes][1]));
-  // Unqualified `<run-id>` stems are allowed only as named compatibility phrases, never as runnable commands.
-  const placeholderCommands = commands.filter((entry) => entry.includes("<run-id>"));
-  assert.ok(placeholderCommands.every((entry) => [
-    "factory status <run-id> --json", "factory gate <run-id> pre_pr pending",
-  ].includes(entry)), `unqualified placeholder invocation is not marked compatibility: ${placeholderCommands.join(", ")}`);
-  assert.ok(skill.includes("It names a non-runnable\ncommand stem. Execute only `factory status \"$R\" --json --repo \"$RUN_REPO\"`"));
-  assert.ok(skill.includes("compatibility transition name is `factory gate <run-id> pre_pr pending`; the runnable form is the\nrepository-qualified command above"));
+  // Every documented command is runnable: no unqualified `<run-id>` stem remains in the workflow.
+  assert.deepEqual(commands.filter((entry) => entry.includes("<run-id>")), [], "an unqualified <run-id> stem is not runnable");
   const introduction = skill.slice(0, skill.indexOf("## Threat boundary"));
   assert.match(introduction, /A specialist may read `factory status "\$R" --json --repo "\$RUN_REPO"` to orient itself and\s+never writes/u);
   const resuming = skill.slice(skill.indexOf("## Resuming"), skill.indexOf("## Guardrails"));
-  assert.match(resuming, /preserved compatibility\nclaim reads “run `factory status <run-id> --json` and resume; never restart\.” It names a non-runnable\ncommand stem\. Execute only `factory status "\$R" --json --repo "\$RUN_REPO"`/u);
+  assert.match(resuming, /resume; never restart\. Run\n`factory status "\$R" --json --repo "\$RUN_REPO"`, then continue from `next`/u);
   const modeAdmission = skill.slice(skill.indexOf("## Mode admission"), skill.indexOf("## Operating modes"));
   // This assertion used to require the opposite, and the text it required was wrong twice: it named
   // `--repo "$RUN_REPO"` for commands that take `--repo "$O"`: `RUN_REPO` is bound from init or restore's

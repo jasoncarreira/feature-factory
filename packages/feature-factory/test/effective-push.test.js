@@ -541,8 +541,8 @@ test("AC4/AC8-AC12 skill init, push, branch, recovery, and publication policy", 
   const distinctRefusal = "Step 6 effective-push refusal parks differently from Step 0: Step 0 remains status-only with an unchanged manifest; Step 6 follows the procedure below.";
   required(publication, distinctRefusal, "Step 6 refusal lifecycle");
   assert.match(publication, /nonzero result from the command below[\s\S]*stdout is empty and stderr\s+is exactly one fixed Step 0 refusal followed by exactly one LF[\s\S]*bind\s+`PRE_QUOTING_REASON` to the resulting already-redacted ASCII refusal/u);
-  assert.match(publication, /quiesce every builder, tool,\s+background task, and heartbeat call[\s\S]*surrounding\s+the complete reason with single quotes and replacing every literal `'` with the exact shell sequence\s+`'\\''`/u);
-  assert.match(publication, /exact parked top-level status produced by that command[\s\S]*reason byte-for-byte equal to `PRE_QUOTING_REASON`[\s\S]*same verified `SESSION_ID` owner[\s\S]*Release only that owner[\s\S]*lock absent with null owner/u);
+  assert.match(publication, /park exactly as \*Publishing identity enforcement\*\s+does, in every mode: quiesce every builder, tool, background task, and heartbeat call; transport\s+`PRE_QUOTING_REASON` with the same single-quote encoding as the sole `--reason`/u);
+  assert.match(publication, /require the persisted\s+reason byte-for-byte equal to it and the same verified owner; release only that owner; and prove the lock\s+absent with null owner/u);
   assert.match(publication, /Perform no publishing-identity observation, push, `gh` command, `factory pr`, Step 7 handoff, cleanup, or\s+other effect/u);
   assert.match(effectiveProof, /permit only `factory status "\$R" --json --repo "\$RUN_REPO"`[\s\S]*stop before branch handling/u);
   assert.doesNotMatch(effectiveProof, /factory terminal|factory lock|needs-human/u);

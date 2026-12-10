@@ -963,7 +963,7 @@ test("AC10-AC13/AC20 completed handoff fetches, archives, verifies, and only the
     "never fetch from,\narchive, or remove a supposed sandbox",
     "Completed handoff remains final, while top-level needs-human is parked and requires explicit factory resume.",
     "`blocked`, `partial`, and nonterminal dead-lock runs only report their sandbox paths and remain untouched",
-    "no handoff journal, replay protocol, retry loop,\nintermediate archive plane, tombstone, or cleanup state machine",
+    "nothing cleans them up automatically",
   ]) required(fragment);
   const statusAtOperator = [...handoff.matchAll(/factory status "\$R" --json --repo "\$O"/gu)].map((match) => match.index);
   assert.equal(statusAtOperator.length, 2, "AC10 archive verification and final status must both explicitly target O");

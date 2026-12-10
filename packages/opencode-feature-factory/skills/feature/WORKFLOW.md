@@ -1951,12 +1951,6 @@ Omit the validator command only when Step 5 says no validator applies and no pri
 replaced. The artifact refresh occurs between validator recording and the artifact-bearing `pending`
 command; never move it earlier or present stale evidence.
 
-The compatibility transition name is `factory gate <run-id> pre_pr pending`; the runnable form is the
-repository-qualified command above.
-
-The `PR_DRAFT=true` draft publication signature is `gh pr create --draft --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"`.
-The `PR_DRAFT=false` ready-for-review publication signature is `gh pr create --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"`.
-
 ## Step 6 — Draft PR (ready-for-review when `pr_draft` is false)
 
 Immediately before any publication effect, read the delivery intent from the selected run repository,
@@ -1994,20 +1988,11 @@ Step 6 effective-push refusal parks differently from Step 0: Step 0 remains stat
 Treat a nonzero result from the command below as an effective-push refusal only when stdout is empty and stderr
 is exactly one fixed Step 0 refusal followed by exactly one LF. Remove only that LF and bind
 `PRE_QUOTING_REASON` to the resulting already-redacted ASCII refusal; never include child diagnostics,
-subprocess output, a target, or an error cause. Before any other operation, quiesce every builder, tool,
-background task, and heartbeat call. For a running autonomous envelope, and identically for every other
-mode at this boundary, encode `PRE_QUOTING_REASON` as one deterministic POSIX shell token by surrounding
-the complete reason with single quotes and replacing every literal `'` with the exact shell sequence
-`'\''`. Submit the encoded token as the sole `--reason` argument to the exact terminal parking command
-defined in Publishing identity enforcement above.
-
-The token is transport only: never persist it, place the reason in double quotes, interpolate it as
-unquoted shell syntax, use command substitution, `eval`, a temporary file, or environment indirection.
-Require qualified status to show the exact parked top-level status produced by that command, a terminal
-reason byte-for-byte equal to `PRE_QUOTING_REASON`, and the same verified `SESSION_ID` owner. Release only that owner with
-`factory lock "$R" release --session "$SESSION_ID" --repo "$RUN_REPO"`, then require final qualified
-status to prove the lock absent with null owner. Apart from the required envelope status, timestamp, and
-terminal result, retain every prior state field, the sandbox, and repository.
+subprocess output, a target, or an error cause. Then park exactly as *Publishing identity enforcement*
+does, in every mode: quiesce every builder, tool, background task, and heartbeat call; transport
+`PRE_QUOTING_REASON` with the same single-quote encoding as the sole `--reason`; require the persisted
+reason byte-for-byte equal to it and the same verified owner; release only that owner; and prove the lock
+absent with null owner. Retain every other state field, the sandbox, and the repository.
 Perform no publishing-identity observation, push, `gh` command, `factory pr`, Step 7 handoff, cleanup, or
 other effect. If parking, reason or owner verification, release, or unlock verification fails, report
 only `Outcome: retained-lock-error` with no parked-success or resumability claim.
@@ -2063,15 +2048,11 @@ exists, so an environment-only override selects a command in a repository that d
 declared `publish` is never executed while that variable holds a different value. Nothing downstream
 reads either source again.
 
-The environment overrides the file because how a run publishes is a property of the environment as much
-as of the repository -- the same reason there is no `publishing_identity` key in that file, and one
-repository is published from both a maintainer's checkout and an automated host. Empty selecting the
-default is what keeps a repository from declaring its way into a run that cannot publish at all from a
-host with nothing to delegate to, and it makes empty and absent behave alike rather than needing two
-rules. The override removes no guard: every run with a non-null recorded `publishing_identity` runs all
+The environment overrides the file because one repository is published both from a maintainer's
+checkout and from an automated host, and an empty value selecting the default keeps a host with nothing
+to delegate to able to publish. The override removes no guard: every run with a non-null recorded `publishing_identity` runs all
 three identity guards whether or not `$O/.factory.json` exists. Only a legacy manifest reporting `null`
-skips them. Report which source the selection came from, since the sources are indistinguishable afterwards and
-an operator debugging a publication needs to know which one ran.
+skips them. Report which source the selection came from; the sources are indistinguishable afterwards.
 
 **When the resolution selects a command rather than the default, run that exact selected string instead
 of only `gh pr create` above**,
@@ -2254,9 +2235,8 @@ with `RUN_REPO` or `S`:
     factory status "$R" --json --repo "$O"
 
 A successful archive retains the initial `draft-pr-recorded` reason. Completed handoff remains final, while top-level needs-human is parked and requires explicit factory resume.
-`blocked`, `partial`, and nonterminal dead-lock runs only report their sandbox paths and remain untouched.
-There is no automatic cleanup of those runs and no handoff journal, replay protocol, retry loop,
-intermediate archive plane, tombstone, or cleanup state machine.
+`blocked`, `partial`, and nonterminal dead-lock runs only report their sandbox paths and remain untouched;
+nothing cleans them up automatically.
 
 Finally report the ticket, the story and brief in a line each, the slice plan and per-slice merge
 status, migration and flag callouts, the acceptance-criteria/test table and validator verdict, the PR
@@ -2272,9 +2252,8 @@ parked with no owner and may reset or invalidate state. Never substitute a local
 new run, or a hand-copied manifest for the full remote-tracking ref and CLI command. After restore, use its
 returned sandbox as `RUN_REPO`, inspect `status.restore`, and start the same ownership sequence below.
 
-On invocation, if the run directory exists and you hold or steal the lock, the preserved compatibility
-claim reads “run `factory status <run-id> --json` and resume; never restart.” It names a non-runnable
-command stem. Execute only `factory status "$R" --json --repo "$RUN_REPO"`, then continue from `next`:
+On invocation, if the run directory exists and you hold or steal the lock, resume; never restart. Run
+`factory status "$R" --json --repo "$RUN_REPO"`, then continue from `next`:
 
 - a gate absent or `pending` → present it
 - `changes-at-gate:brief` → revise and review while unseeded, then transition Brief to `pending` and re-present

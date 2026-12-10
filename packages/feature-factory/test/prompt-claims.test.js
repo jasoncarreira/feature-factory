@@ -1123,7 +1123,7 @@ const CLAIMS = [
   {
     id: "pre-pr-may-reopen",
     file: "WORKFLOW.md",
-    fragment: "factory gate <run-id> pre_pr pending",
+    fragment: 'factory gate "$R" pre_pr pending --repo "$RUN_REPO"',
     expect: "allowed",
     matches: /status: pending/u,
     act(repo) {
@@ -1317,7 +1317,7 @@ const CLAIMS = [
   {
     id: "existing-manifest-resumes-from-status",
     file: "WORKFLOW.md",
-    fragment: "run `factory status <run-id> --json` and resume; never",
+    fragment: "resume; never restart. Run",
     expect: "allowed",
     matches: /"valid": true[\s\S]*"next": "gate:story"/u,
     act(repo) {
@@ -1378,7 +1378,7 @@ const CLAIMS = [
   {
     id: "explicit-false-status-exposes-ready-policy",
     file: "WORKFLOW.md",
-    fragment: 'The `PR_DRAFT=false` ready-for-review publication signature is `gh pr create --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"`.',
+    fragment: 'gh pr create --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"',
     expect: "allowed",
     matches: /pr_draft: false/u,
     act(repo) {
@@ -1475,7 +1475,7 @@ const CLAIMS = [
   {
     id: "step-six-reads-recorded-pr-base",
     file: "WORKFLOW.md",
-    fragment: "gh pr create --draft --base \"<pr_base>\" --head \"<branch>\" --title \"<title>\" --body-file \"<body-file>\"",
+    fragment: 'gh pr create --draft --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"',
     expect: "allowed",
     matches: /"pr_base": "feature"/u,
     act(repo) {
