@@ -1371,8 +1371,8 @@ BRANCH_POINT = last parsedRun.base_syncs entry's base, else ROOT_SLICE.base_ref
 ```
 
 For a relative recorded value, resolve it from `RUN_REPO`; for an absolute value, use it unchanged.
-Require the result to exist and remain physically contained by `RUN_REPO`, exactly as `resolveWorktree`
-does. Refuse a missing, escaping, or symlink-redirected path.
+Require the result to exist and remain physically contained by `RUN_REPO`; refuse a missing, escaping, or
+symlink-redirected path.
 
 As soon as the deterministic root slice has been activated, require `BRANCH_POINT` to be its immutable
 40-character `base_ref`, or the `base` of the last `base_syncs` entry once a base sync is recorded. Neither value comes from status, current HEAD, a branch name, or an
@@ -1391,8 +1391,7 @@ CHECKED_OUT_FEATURE_BRANCH="$(git -C "$INTEGRATION_WORKTREE" symbolic-ref --quie
 Require it to equal `FEATURE_BRANCH` and require `HEAD^{commit}` to equal
 `refs/heads/$FEATURE_BRANCH^{commit}` as one 40-character SHA. If no slice is merged, or `.factory.json`
 is absent, preserve the existing progression and output exactly. A present config must validate against the
-repository-configuration schema stated above before any entry is used; that statement is authoritative and
-is deliberately not restated here, because a restated shape goes stale as the schema gains properties.
+repository-configuration schema above before any entry is used.
 
 With valid config, validate canonical `evidence/test-verifier.json` as untrusted input using the same
 closed schema and derived `review_ready` rules as the CLI. Classify it into exactly four outcomes:
@@ -1486,10 +1485,8 @@ SLICE_ATTEMPT = RECORDED_SLICE.attempts
 ```
 
 `SLICE_ATTEMPT` is the only source for the attempt number, on a fresh activation as much as on a resume:
-the `factory slice … running` response reports the same persisted `attempts`, and nothing else may stand in
-for it. A driver that assumes "this is the first try" observes as attempt 1 while the row records 2, and the
-merge then refuses that evidence — `evidence '…' is for attempt 1, slice is at attempt 2` — after the build
-and the review have already been spent. It names the report and the `--attempt` argument below.
+never assume "this is the first try". Evidence observed under the wrong attempt is refused at merge, after the
+build and review have been spent.
 
 Require every bound value to be non-null, `MAX_RETRIES`, `SLICE_RETRY_LIMIT`, and `SLICE_ATTEMPT` to be positive integers,
 `SLICE_BASE_REF` to be a 40-character commit SHA, `SLICE_BRANCH` to equal `factory/R/<slice-id>`, and the
@@ -1520,37 +1517,26 @@ Per slice:
    $ factory observe "$R" "$SLICE_ID" --worktree "$SLICE_WORKTREE" --base "$SLICE_BASE_REF" \
      --attempt "$SLICE_ATTEMPT" [--test-cmd "$SLICE_TEST_COMMAND"] --claim "$BUILDER_REPORT" --repo "$RUN_REPO"
    ```
-   `base_ref` is fixed when the slice is activated and cannot be changed afterwards — it is the branch
-   point, a fact about the past. A slice that needs a different base is a new slice.
-
-   `--base` is the sha that step 1's `factory slice … running` reported as `base_ref` — not the feature
-   branch by name. That command observes and records the branch point, and the merge compares the
-   evidence's base to it exactly: a branch name never matches a sha, and the branch moves under you as
-   siblings merge.
+   `--base` is the immutable `base_ref` that step 1's `factory slice … running` reported, never the feature
+   branch by name: the merge compares the evidence's base to it exactly, and the branch moves as siblings
+   merge. A slice that needs a different base is a new slice.
 
    This re-derives the diff, runs the tests itself, records `review_ready`, and records any
    disagreement between the builder's claim and what was observed. A disagreement is a review finding,
    not a detail to reconcile in your head. Omit `--test-cmd` and the slice is not `review_ready`
    unless its ratified `test_plan` is empty — the waiver comes from the plan, not from you.
 
-   When `.factory.json` declares `verify`, this step also runs it on the slice's commit, after the
-   ratified test command, and records the result as `repository_verify`. A declared `bootstrap` runs in
-   the slice worktree, which never received init's bootstrap output, immediately before that verify and
-   only when it will run; a bootstrap refusal is the evidence's blocked reason and the verify does not run. When the ratified command is
-   the `verify` string itself, spelled with single spaces and no shell syntax, observation runs it once, after
-   the verify's bootstrap and under its timeout but executed as the ratified test's argv, and records that one result
-   as both `tests` and `repository_verify`, sharing one `log_path`. A failing repository verify makes the slice not `review_ready`, the
-   same as a failing test, so the review rejects and the slice retries; an empty `test_plan` does not
-   waive it. Its output is persisted, as is the ratified test's: both `tests` and `repository_verify`
-   record `log_path` (a run-local log of stdout and stderr in order, under `evidence/logs/`), `log_bytes`,
-   `log_sha256`, `log_truncated` (the log is capped near 50 MB), and `tail` (the last 200 lines, redacted
-   of secret environment values); a run with no exit code also records `signal` and `timed_out`. When
+   When `.factory.json` declares `verify`, this step also runs it on the slice's commit and records it as
+   `repository_verify`. A failing repository verify makes the slice not `review_ready`, the same as a
+   failing test, so the review rejects and the slice retries; an empty `test_plan` does not waive it. When
    `exit` is not 0, read `tail` or the log at `log_path` and give the failing part (the lint, format, or
-   test failure) to the builder with the rejection, because otherwise the retry cannot see what to fix. This
-   is what keeps a one-line lint failure from surfacing only after merge, where it cannot be repaired.
+   test failure) to the builder with the rejection, because otherwise the retry cannot see what to fix.
+   A declared `bootstrap` runs in the slice worktree before that verify; when it refuses, the verify never
+   runs and there is no `tail` or `log_path` for it. Read the evidence's `blocked_reason` instead: that is a
+   setup problem to fix, not a merit rejection of the slice.
    When a merge's tree is byte-identical to the slice commit whose repository verify passed, the
    post-merge verify reuses that result instead of running again, and its evidence names the slice commit
-   in `reused_from`; any other merge, such as one after a sibling merged, runs the verify as before.
+   in `reused_from`.
    With `verify_scope: "integration"` in `.factory.json`, slice observation does not run `verify` and records
    `repository_verify` as null; the verify runs once every slice is merged, on the integrated top, instead of on
    each slice and each intermediate merge. When `verify` exits with the configured `verify_unavailable_exit`,
@@ -1566,36 +1552,22 @@ Per slice:
    `--artifact`, which is run-relative** — the two flags do not share a coordinate system. Passing the JSON
    itself is refused.
 
-   **This step requires `--claim`.** Every dispatched builder returns a report, so there is no builder
-   observation without one, and an observation that omits it records `claimed: false` and reconciles nothing —
-   a documented route straight past the mechanism this step exists to run. The CLI leaves the flag optional
-   because subjects with no builder exist: `test-verifier` and agent steps have no report to supply. That
-   latitude is theirs and not this step's.
+   **This step requires `--claim`.** An observation without it records `claimed: false` and reconciles
+   nothing; the CLI leaves the flag optional only for `test-verifier` and agent steps, which have no report.
 
-   **When the ratified suite fails on something this slice may not touch.** An already-merged slice's
-   test can assert what a later slice in the same plan must invalidate — a module's absence, an import that
-   must not appear. Such a test can only fail here if it is inside `SLICE_TEST_COMMAND`, and then **there
-   is no repair available at this step.** The slice is already activated, so `base_ref` is fixed; the suite
-   runs in `SLICE_WORKTREE`, so a commit on the integration branch is invisible to the re-observation; and
-   bringing that commit into the slice would put an out-of-lane test path in the observed diff, which the
-   merge refuses. This is a ratified-plan conflict, not a merit REJECT: do not mark the slice `blocked`
-   without canonical evidence and a matching max-attempt review. Stop dispatching its dependents and park
-   top-level `needs-human` through the common procedure with the diagnosis below. Retain merged siblings on
-   the integration branch and the whole sandbox for operator replanning. The parked run is **surfaced, not
-   published**: Gate 3 refuses the approval that authorizes publication unless every slice is `merged`, so
-   an operator decides what to do with the work rather than a PR appearing for a plan that did not finish.
+   **When the ratified suite fails on something this slice may not touch** -- an already-merged slice's
+   test asserting what this slice must invalidate -- there is no repair available at this step: `base_ref`
+   is fixed, the suite runs in `SLICE_WORKTREE`, and bringing the fix in would put an out-of-lane path in
+   the diff, which the merge refuses. This is a ratified-plan conflict, not a merit REJECT: do not mark the
+   slice `blocked`. Stop dispatching its dependents and park
+   top-level `needs-human` through the common procedure with the diagnosis below. Retain merged siblings
+   and the sandbox; Gate 3 refuses publication until every slice is `merged`, so the work is surfaced, not
+   published. The diagnosis names which slice owns the test, which assertion cannot hold, and what would
+   make it hold, so the operator's fix is one commit rather than a repeated investigation.
 
-   **Never narrow the ratified command to get past this.** `factory observe` compares the raw supplied
-   slice command with the persisted ratified entries before tokenization or execution and refuses a
-   shortened, appended, or normalized command without writing evidence. A narrowed command is a false green wearing evidence's clothes; parking for replanning is the honest outcome when the verbatim command fails.
-
-   If the same incompatibility instead first appears in the **integrated** suite, this step is not involved
-   at all — Step 5's remediation route owns it, on the branch where that suite actually runs.
-
-   When you park this plan conflict, record the **diagnosis** and not just the failure in the park
-   terminal transition's `--reason`: which slice owns the test, which assertion cannot hold, and what would
-   make it hold. A reason naming only "tests failed" makes the operator repeat the whole investigation,
-   which is the difference between their fix being one commit and being an afternoon.
+   **Never narrow the ratified command to get past this.** `factory observe` refuses any command that is
+   not a verbatim ratified entry; a narrowed command would be a false green wearing evidence's clothes. If
+   the incompatibility first appears in the **integrated** suite, Step 5's remediation route owns it.
 
    An out-of-lane **production** change is a different thing entirely and follows **Ownership disclosure**
    below, where the reviewer decides whether the plan or the change is wrong.
@@ -1643,34 +1615,22 @@ Per slice:
    MERGE_COMMIT="$(git -C "$INTEGRATION_WORKTREE" rev-parse --verify 'HEAD^{commit}')"
    $ factory slice "$R" "$SLICE_ID" merged --merge-commit "$MERGE_COMMIT" --repo "$RUN_REPO"
    ```
-   **`--no-ff` is required, not stylistic.** The merge proof measures what the merge contributed as
-   the diff from its *first parent*, which only means "the integration branch before this merge" when
-   there are two parents. A fast-forward has no merge commit, so its first parent is the slice's own
-   previous commit and the proof would silently measure the wrong thing. `factory slice … merged`
-   refuses a merge commit that does not have exactly two parents, and refuses one that is not the
-   current head of the feature branch — record the merge before doing anything else to that branch.
-   Recording a merge uses the existing `resolveWorktree` containment check, re-observes the slice's
-   changed paths, and **refuses** any path outside the current persisted ownership paths — the immutable
-   seeded prefix plus any authorized amendment — or any privileged control-plane path. An unamended
-   out-of-lane path therefore remains refused. It also requires the immutable seeded test plan's evidence
-   and the bound review. After
-   the atomic merged transition, the command reads optional `.factory.json`; when `verify` exists it
-   runs that unchanged ordinary shell command in `INTEGRATION_WORKTREE` with inherited environment and
-   stdio and writes canonical `evidence/test-verifier.json` against `BRANCH_POINT`. Each execution gets
-   the full configured `verify_timeout_ms`, silently `900000` when omitted. No output is captured or
-   parsed. Numeric exit status is authoritative; no numeric child status is canonical `unavailable`, and so is an
-   exit equal to a configured `verify_unavailable_exit`, whose second execution refuses as `was unavailable twice`.
+   **`--no-ff` is required, not stylistic.** The merge proof measures what the merge contributed as the
+   diff from its first parent, which is the integration branch only when there are two parents; the CLI
+   refuses any other merge, and one that is not the current head of the feature branch, so record the
+   merge before doing anything else to that branch. It also refuses any path outside the slice's current
+   ownership (seeded paths plus authorized amendments) or any privileged control-plane path, and requires
+   the ratified test plan's evidence and the bound review.
+
+   After recording the merge, the CLI runs the configured `verify` in `INTEGRATION_WORKTREE` and writes
+   canonical `evidence/test-verifier.json`. A result it cannot observe, or an exit equal to a configured
+   `verify_unavailable_exit`, is `unavailable`, and it retries that once after re-proving the tree is
+   clean and unmoved. Classify a second unavailable by the canonical evidence, not by one message: it
+   refuses as `was unavailable twice` for the configured exit and as `exit status unavailable` when there
+   was no numeric status, and both take the orderly exhaustion path below when replay safety holds.
    With `verify_scope: "integration"`, a merge, its replay, and a base sync run nothing until every slice is merged.
    An absent config preserves the old response and emits nothing new.
-
-   One merge or replay CLI invocation executes attempt 1. `green` succeeds; `failed` reproduces the
-   existing refusal without retry; `unknown` refuses without retry. Only `unavailable` triggers a fresh
-   proof of the exact integration worktree and branch, unchanged recorded merge SHA at `HEAD`, and an
-   observably clean tree. If that proof succeeds, the CLI executes attempt 2 exactly once and overwrites
-   the same canonical evidence path. There is no third attempt, aggregate timer, backoff, fallback,
-    sampling, output capture, or partial suite. Dirty, moved, or unobservable safety state refuses before
-    attempt 2 without cleaning, resetting, switching, or repairing the tree.
-    An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.
+   An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.
 
    On command refusal, immediately reload `RUN_MANIFEST`. If the row and supplied SHA were not
    recorded, follow the existing pre-record refusal. If the row is `merged` at exactly
@@ -1679,19 +1639,14 @@ Per slice:
    activation, reopen, reseed, slice re-observation, or redispatch. Never reopen or redispatch a
    merged slice.
 
-   A same-SHA replay begins with classification and requires integration HEAD still equal the immutable
-   merge SHA. Green canonical evidence returns the normal response without execution; failed evidence
-   reproduces the original refusal without execution; unknown evidence refuses and terminalizes without
-   execution. Only canonical matching `unavailable` may perform the fresh safety proof and start a new
-    invocation-local cycle of at most two executions. A moved head refuses replay without rerunning `verify`.
-    A moved integration head parks top-level needs-human; restore provenance before explicit factory resume and safety replay.
-    A successful replay changes only canonical
-   `evidence/test-verifier.json`, returns the normal merged payload, and never rewrites, remerges,
-   reopens, re-observes, or redispatches the merged slice. Do not optimize Gate 3 with this evidence.
+   A same-SHA replay reuses green and failed evidence without running `verify` again, and runs it only for
+   matching `unavailable` evidence with HEAD still at the immutable merge SHA. A moved head refuses replay without rerunning `verify`.
+   A moved integration head parks top-level needs-human; restore provenance before explicit factory resume and safety replay.
+   A replay never remerges, reopens, or redispatches the merged slice. Do not optimize Gate 3 with its evidence.
 
 ### Orderly repository-verification exhaustion
 
-For AC6 and AC7, terminalize means terminate the current `factory slice … merged` CLI invocation and
+Here, terminalize means terminate the current `factory slice … merged` CLI invocation and
 its enclosing run-driver invocation after two unavailable executions; it does not mean the irreversible
 factory terminal transition. Clean, unchanged exhaustion leaves durable `status: "running"` with its
 `terminal_result` unchanged — `null` for a run that has never parked, and the preserved historical result
@@ -1823,12 +1778,8 @@ order-6 amendment before explicit resume. Without that durable amendment the mer
 the path. Privileged control-plane paths are never amendable or disclosable and are always refused.
 
 **A moved base is fine.** A wave's second merge lands on a base containing its sibling, and a recorded
-base sync moves it too. The merge proof
-tolerates both: it checks that the merge contributed no path outside the reviewed ones and that the
-merge's content on every reviewed path matches what was reviewed, so unreviewed content inside *the merge*
-is refused while movement around it is not. A reviewed path a sibling already changed identically is
-proven by those bytes, though the merge itself leaves it untouched. What guards the branch as a whole is the integration pass: the
-validator judges the whole diff and Gate 3 will not approve unless the head it judged is still the head.
+base sync moves it too. The merge proof refuses unreviewed content inside *the merge*, not movement around
+it; the integration pass guards the branch as a whole.
 
 Advance waves until all slices are `merged`, or a slice is `blocked`. A blocked slice stops the wave and
 enters the common parked-stop procedure as top-level `needs-human`; retry exhaustion never terminalizes the
@@ -1881,12 +1832,9 @@ HEAD, a branch name, or an unpersisted variable.
    require a verdict for a single-slice run. Run it for every multi-slice run; the gate refuses
    without it.
 
-   **Skipping it does not mean the integrated diff goes unread**, and nothing here should be read as
-   saying a second reading is worthless. Step 1's `work-reviewer` pass over `test-verifier` judges that
-   diff whole, and on a single-slice run it is the only review after the slice's own: mimir's
-   chainlink-1304 merged its one slice clean at zero findings, and that pass then found two production
-   defects in it, both real and both confirmed. What the skip removes is a duplicate *verdict* on a
-   subject that does not exist, not the reading.
+   **Skipping it does not mean the integrated diff goes unread**: Step 1's `work-reviewer` pass over
+   `test-verifier` judges that diff whole, and on a single-slice run it is the only review after the
+   slice's own. What the skip removes is a duplicate *verdict* on a subject that does not exist.
 
    When you do run it, it returns GO / GO-WITH-NITS / NO-GO **and writes `reviews/implementation-validator.json`
    naming the commit it judged**, exactly like any other reviewer. Give it every handoff in the run: it confirms
