@@ -426,8 +426,8 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     assert.ok(markdown.includes("Never pass `--publishing-identity` from this workflow."),
       "and it must say so, or the next edit re-adds it");
     assert.ok(readme.includes("factory init <run-id> [--branch B] [--worktree W] [--pr-base TARGET] [--issue KEY] [--mode interactive|headless|autonomous]"));
-    assert.ok(markdown.includes('gh pr create --draft --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"'));
-    assert.ok(markdown.includes('gh pr create --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"'));
+    assert.ok(markdown.includes('gh pr create --draft --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"'));
+    assert.ok(markdown.includes('gh pr create --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"'));
 
     // Omissions and wrong argument *values* cannot be derived from the flag lists, so the few
     // that blocked the path are named. Each entry is one refusal a reader would otherwise hit.

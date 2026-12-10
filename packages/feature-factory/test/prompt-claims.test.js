@@ -125,6 +125,8 @@ const NEEDS_HUMAN_PROSE = [
   ["production-defect", "Any other defect parks top-level needs-human. There is no in-band resume for it: nothing is repaired on the integration branch itself", "a production defect requires a new run"],
   ["path-amendment", "park `needs-human` with that diagnosis; only the verified owner may use the optional", "resume silently widens ownership"],
   ["retry-exhaustion-park", "enters the common parked-stop procedure as top-level `needs-human`; retry exhaustion never terminalizes the", "retry exhaustion is never resumable"],
+  // Review of #420: Step 6's push-mismatch park releases the lock only after top-level status shows the park.
+  ["step-six-park-status", "to show top-level `status: needs-human`, the persisted", "release the lock before the run is parked"],
   ["generic-stop", "Use terminal needs-human only to park a running envelope; use explicit factory resume after the cause is fixed.", "terminal needs-human is a final outcome"],
   ["generic-retention", "A top-level needs-human sandbox stays retained while parked and continues only after explicit factory resume.", "retained needs-human cannot continue"],
   ["handoff", "Completed handoff remains final, while top-level needs-human is parked and requires explicit factory resume.", "needs-human is excluded from resume"],
@@ -1123,7 +1125,7 @@ const CLAIMS = [
   {
     id: "pre-pr-may-reopen",
     file: "WORKFLOW.md",
-    fragment: "factory gate <run-id> pre_pr pending",
+    fragment: 'factory gate "$R" pre_pr pending --repo "$RUN_REPO"',
     expect: "allowed",
     matches: /status: pending/u,
     act(repo) {
@@ -1317,7 +1319,7 @@ const CLAIMS = [
   {
     id: "existing-manifest-resumes-from-status",
     file: "WORKFLOW.md",
-    fragment: "run `factory status <run-id> --json` and resume; never",
+    fragment: "resume; never restart. Run",
     expect: "allowed",
     matches: /"valid": true[\s\S]*"next": "gate:story"/u,
     act(repo) {
@@ -1378,7 +1380,7 @@ const CLAIMS = [
   {
     id: "explicit-false-status-exposes-ready-policy",
     file: "WORKFLOW.md",
-    fragment: 'The `PR_DRAFT=false` ready-for-review publication signature is `gh pr create --base "<pr_base>" --head "<branch>" --title "<title>" --body-file "<body-file>"`.',
+    fragment: 'gh pr create --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"',
     expect: "allowed",
     matches: /pr_draft: false/u,
     act(repo) {
@@ -1475,7 +1477,7 @@ const CLAIMS = [
   {
     id: "step-six-reads-recorded-pr-base",
     file: "WORKFLOW.md",
-    fragment: "gh pr create --draft --base \"<pr_base>\" --head \"<branch>\" --title \"<title>\" --body-file \"<body-file>\"",
+    fragment: 'gh pr create --draft --base "$PR_BASE" --head "$FEATURE_BRANCH" --title "$TITLE" --body-file "$BODY_FILE"',
     expect: "allowed",
     matches: /"pr_base": "feature"/u,
     act(repo) {
