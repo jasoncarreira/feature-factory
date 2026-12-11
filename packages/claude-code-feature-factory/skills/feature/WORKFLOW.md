@@ -281,8 +281,9 @@ The CLI admits a conflicted or hand-edited merge only with that approving review
 resolution changes control-plane paths. On REJECT, fix the resolution, recommit, and review again.
 
 On success it appends `base_syncs`, moves the run's branch
-point to the synced base, and runs bootstrap and verify fresh on the merge. A failed verify stays recorded
-and refuses, like a post-merge verify. A later sync or a remediation is the way forward. Running the same
+point to the synced base, and runs bootstrap and verify fresh on the merge. With `verify_scope: "integration"` it
+runs neither: Step 5 verifies the integration head once, so a sync after the last merge costs no extra verify.
+A failed verify stays recorded and refuses, like a post-merge verify. A later sync or a remediation is the way forward. Running the same
 command again replays it. The output's `overlap` lists upstream files that a slice also owns. Give that
 list to the drivers of the pending slices, and to the implementation-validator, because a merged slice was
 reviewed against the old base. Then publish the park snapshot and resume explicitly.
@@ -680,8 +681,8 @@ optional `publish` entry, or the default; only a selected nondefault command rep
 
 | Entry | Declared input | Return shape | Failure meaning | Current behavior |
 |---|---|---|---|---|
-| `bootstrap` | Exact configured string as one shell command with `shell: true`, inherited environment and stdin, cwd exactly the selected sandbox, and child stdout and stderr both routed to CLI stderr. Each execution receives its own `bootstrap_timeout_ms`, independently `900000` when omitted. | Numeric exit status or unavailable `null`; output is visible on CLI stderr and never parsed | Clean zero succeeds; dirty or unobservable tracked state outranks unavailable or nonzero exit | Invoked by the CLI once during configured fresh init, again on every explicit configured resume, and immediately before every configured `verify` execution in the tree that verify runs in: the slice worktree during slice observation, and the integration worktree for post-merge verify, its replay, and direct repository verification. Never invoked by the resolver, effective push, publication, or a replay that reuses recorded verify evidence. |
-| `verify` | Ordinary shell step in the exact integration-worktree cwd with inherited environment; no structured stdin or factory-specific payload is defined. Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted. | Exit status is authoritative; stdout and stderr are routed to CLI stderr, informational, and unparsed | Zero means success; non-zero means repository verification failed; no numeric child status, or an exit equal to `verify_unavailable_exit`, means unavailable | Invoked after each newly recorded merge (with `verify_scope: "integration"`, only once every slice is merged) through `observe --repository-verify`, with at most two executions in that merge invocation. The timeout and retry never apply to resolver, slice, or Gate 3 commands. |
+| `bootstrap` | Exact configured string as one shell command with `shell: true`, inherited environment and stdin, cwd exactly the selected sandbox, and child stdout and stderr both routed to CLI stderr. Each execution receives its own `bootstrap_timeout_ms`, independently `900000` when omitted. | Numeric exit status or unavailable `null`; output is visible on CLI stderr and never parsed | Clean zero succeeds; dirty or unobservable tracked state outranks unavailable or nonzero exit | Invoked by the CLI once during configured fresh init, again on every explicit configured resume, and immediately before every configured `verify` execution in the tree that verify runs in: the slice worktree during slice observation, and the integration worktree for post-merge verify, its replay, the Step 5 observation under `verify_scope: "integration"`, and direct repository verification. Never invoked by the resolver, effective push, publication, or a replay that reuses recorded verify evidence. |
+| `verify` | Ordinary shell step in the exact integration-worktree cwd with inherited environment; no structured stdin or factory-specific payload is defined. Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted. | Exit status is authoritative; stdout and stderr are routed to CLI stderr, informational, and unparsed | Zero means success; non-zero means repository verification failed; no numeric child status, or an exit equal to `verify_unavailable_exit`, means unavailable | Invoked after each newly recorded merge (never with `verify_scope: "integration"`, which runs it in Step 5's `test-verifier` observation instead) through `observe --repository-verify`, with at most two executions in that merge invocation. The timeout also bounds the configured verify at slice and Step 5 observation; the retry belongs only to a merge invocation and never applies to resolver, slice, or Gate 3 commands. |
 | `publish` | Optional file candidate for the one Step 6 publishing selection. A nonblank inherited `FACTORY_PUBLISHING_COMMAND` selects its exact string; the same variable set empty or to whitespace selects the default; when the variable is unset this entry is selected if present, otherwise the default. A selected nondefault command runs as one shell step in `RUN_REPO` cwd, with no stdin or positional arguments and inherited environment plus exact `PR_BASE`, `FEATURE_BRANCH`, `PR_DRAFT`, `PR_TITLE`, and absolute `PR_BODY_FILE`. | Exit status is authoritative; the last nonempty stdout line must be an absolute HTTPS URL and becomes `PR_URL` | Zero plus that URL is recordable; any other result is indeterminate and parks before `factory pr` | The resolved selection replaces only `gh pr create`, after the factory-owned exact push and post-push identity guard. `factory pr` is unchanged and still records the URL. |
 | `publishing_identity` | No runtime input; read the value `status` reports for the run, recorded at init from `--publishing-identity` or the inherited `FACTORY_PUBLISHING_IDENTITY` | Exact case-sensitive string compared with the observed login | Absent at init refuses before any sandbox exists; mismatch or unobservable identity parks the run | Active at the three mandatory guards below; only a manifest written before 0.8.0 can report `null` and skip them. |
 
@@ -1538,8 +1539,8 @@ Per slice:
    post-merge verify reuses that result instead of running again, and its evidence names the slice commit
    in `reused_from`.
    With `verify_scope: "integration"` in `.factory.json`, slice observation does not run `verify` and records
-   `repository_verify` as null; the verify runs once every slice is merged, on the integrated top, instead of on
-   each slice and each intermediate merge. When `verify` exits with the configured `verify_unavailable_exit`,
+   `repository_verify` as null; the verify runs once, in Step 5's `test-verifier` observation on the integration
+   head, instead of on each slice and each merge. When `verify` exits with the configured `verify_unavailable_exit`,
    observation keeps the evidence, which is not `review_ready`, and refuses, naming the slice and attempt.
    That is not a review finding: do not review, reject, or retry the slice. Observe the same attempt again once
    the verify can run, or park the run for an operator with the refusal as its reason.
@@ -1628,7 +1629,7 @@ Per slice:
    clean and unmoved. Classify a second unavailable by the canonical evidence, not by one message: it
    refuses as `was unavailable twice` for the configured exit and as `exit status unavailable` when there
    was no numeric status, and both take the orderly exhaustion path below when replay safety holds.
-   With `verify_scope: "integration"`, a merge, its replay, and a base sync run nothing until every slice is merged.
+   With `verify_scope: "integration"`, a merge, its replay, and a base sync run nothing; Step 5 runs the verify.
    An absent config preserves the old response and emits nothing new.
    An unsafe repository-verification retry parks top-level needs-human; clean the external cause before explicit factory resume and merge replay.
 
@@ -1737,7 +1738,7 @@ A finding from an independent reviewer at an integrated stage that needs a code 
 source or only in tests, is fixed by a new reviewed slice, not by editing the integration branch. It qualifies when Gate 3 is not yet open, the run is under its
 remediation limit (2, plus one per operator grant), every slice is merged or pending, and the fix lies inside paths merged slices
 already own. The finding is one of: a `test-verifier` REJECT review, whatever files its required fix touches,
-a failed post-merge repository verify (`evidence/test-verifier.json`), or the validator's NO-GO review
+a failed post-merge or Step 5 repository verify (`evidence/test-verifier.json`), or the validator's NO-GO review
 (`reviews/implementation-validator.json`), each about the current integration head. Anything else, including a fix that needs paths no merged slice owns, is new scope and parks.
 A gap found by review while verify is green, such as a test that never calls the production path it
 claims to cover, comes here too, as a remediation slice whose paths are test files.
@@ -1826,6 +1827,11 @@ HEAD, a branch name, or an unpersisted variable.
    a remediation slice when it qualifies, otherwise a park for an operator. Review it as the final reading it is.
    This Gate 3 observation is always fresh and independent. It uses the existing argv-tokenized
    `--test-cmd` path and overwrites canonical evidence at the current head.
+   With `verify_scope: "integration"`, this observation also runs the configured `verify` on the integration head
+   and records it as `repository_verify`; observe it in `INTEGRATION_WORKTREE`, since any other directory is
+   refused. Gate 3 and publication require it to have passed at the head, in that worktree. Route a
+   failure with `--finding evidence/test-verifier.json` (see Post-merge finding routing). An unavailable verify,
+   its configured exit or no exit status, refuses the observation instead: observe again once it can run, or park.
 2. `implementation-validator` — the holistic pass across the whole diff, complementing per-slice
    reviews. **Skip it when the run has exactly one slice**: its subject is the interaction *between*
    slices, and with one there is none, so it has no question of its own to answer. Gate 3 does not

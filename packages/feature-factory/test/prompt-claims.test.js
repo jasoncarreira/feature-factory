@@ -1565,7 +1565,7 @@ const CLAIMS = [
       assert.match(boundaries, /A configured resolver must be deterministic and read-only[\s\S]*the adapter never forwards resolver output/u);
       assert.match(boundaries, /Use the resolver's ordinary shell result\s+directly, with no timeout, retry, or fallback/u);
       assert.match(boundaries, /Step 6 resolves exactly one publishing selection from inherited `FACTORY_PUBLISHING_COMMAND`, the\s+optional `publish` entry, or the default; only a selected nondefault command replaces/u);
-      assert.match(boundaries, /`verify` \| Ordinary shell step in the exact integration-worktree cwd with inherited environment[\s\S]*Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted[\s\S]*at most two executions in that merge invocation[\s\S]*timeout and retry never apply to resolver, slice, or Gate 3 commands/u);
+      assert.match(boundaries, /`verify` \| Ordinary shell step in the exact integration-worktree cwd with inherited environment[\s\S]*Each attempt receives the full configured `verify_timeout_ms`, silently `900000` when omitted[\s\S]*at most two executions in that merge invocation[\s\S]*timeout also bounds the configured verify at slice and Step 5 observation; the retry belongs only to a merge invocation and never applies to resolver, slice, or Gate 3 commands/u);
       // The selection contract is only coherent if execution reads the RESOLVED selection. Review caught
       // the first attempt keying execution on the file while precedence lived in a separate paragraph, so
       // an environment-only override would have fallen through to the default. Pin the branch outcomes and

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_BOOTSTRAP_TIMEOUT_MS, DEFAULT_REPOSITORY_VERIFY_TIMEOUT_MS } from "./index.js";
+import { DEFAULT_BOOTSTRAP_TIMEOUT_MS, DEFAULT_REPOSITORY_VERIFY_TIMEOUT_MS, git } from "./index.js";
 
 export class RepositoryConfigError extends Error {}
 
@@ -93,4 +93,20 @@ export function readRepositoryConfig(worktree, { optional = false } = {}) {
     throw new RepositoryConfigError("invalid .factory.json");
   }
   return parseRepositoryConfig(bytes);
+}
+
+// The config committed at `commit`, at the path `worktree`'s own `.factory.json` has in that commit's tree -- a
+// configured worktree can be a tracked subdirectory -- never the checkout's bytes. Null when that commit has none.
+export function readCommittedRepositoryConfig(worktree, commit) {
+  const prefix = git(worktree, ["rev-parse", "--show-prefix"]);
+  if (!prefix.ok) throw new RepositoryConfigError(`could not locate .factory.json for ${commit}`);
+  // Literal throughout: the prefix verbatim but for its terminator, a literal pathspec, and NUL-delimited output,
+  // because a display-formatted name quotes non-ASCII and would read a committed config as absent.
+  const path = `${prefix.stdout.replace(/\n$/u, "")}.factory.json`;
+  const listed = git(worktree, ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", "--name-only", commit, "--", path]);
+  if (!listed.ok) throw new RepositoryConfigError(`could not list ${path} at ${commit}`);
+  if (listed.stdout !== `${path}\0`) return null;
+  const shown = git(worktree, ["show", `${commit}:${path}`]);
+  if (!shown.ok) throw new RepositoryConfigError(`could not read ${path} at ${commit}`);
+  return parseRepositoryConfig(shown.stdout);
 }

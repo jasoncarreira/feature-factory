@@ -47,7 +47,8 @@ const CONFIG_SCHEMA = `{
 }`;
 const SKILL_CONTRACTS = [
   ["an unavailable slice verify is not a review finding", (text) => text.includes("That is not a review finding: do not review, reject, or retry the slice."), "That is not a review finding"],
-  ["integration scope defers the verify to the last merge", (text) => text.includes("a merge, its replay, and a base sync run nothing until every slice is merged."), "run nothing until every slice is merged"],
+  ["integration scope runs no verify at a merge or base sync", (text) => text.includes("a merge, its replay, and a base sync run nothing; Step 5 runs the verify."), "a base sync run nothing; Step 5 runs the verify"],
+  ["integration scope verifies the head in Step 5", (text) => text.includes("this observation also runs the configured `verify` on the integration head"), "also runs the configured `verify` on the integration head"],
   ["the declared repository-config schema", (text) => text.includes(CONFIG_SCHEMA), CONFIG_SCHEMA],
   ["commands, identity, and optional entries are typed", (text) => /two required own properties `resolve` and `verify`,\s+plus only the optional own properties `publish`, `pr_draft`, `verify_timeout_ms`, `verify_unavailable_exit`, `verify_scope`, `bootstrap`,\s+`bootstrap_timeout_ms`, `max_retries`, and `mcp_servers`[\s\S]*`resolve`, `verify`, `publish`, and `bootstrap` are command strings[\s\S]*There is no `publishing_identity` key: the account a run publishes as is a\s+property of the environment it runs in/u.test(text), "There is no `publishing_identity` key"],
   ["bootstrap and verify have independent defaults", (text) => /`verify_timeout_ms` and `bootstrap_timeout_ms` each independently default to `900000` milliseconds;\s+neither timeout shares or consumes the other's budget/u.test(text), "`verify_timeout_ms` and `bootstrap_timeout_ms` each independently default to `900000` milliseconds;"],

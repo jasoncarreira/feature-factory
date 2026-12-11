@@ -19,7 +19,7 @@ import { GATE_NAMES, nextAction, validateRun } from "../state/index.js";
 // convenience of its own coverage.
 import { GATE_KEYS, VALIDATOR_KEYS } from "../state/schema.js";
 import { assertPublicationReady, REVIEW_KEYS } from "../observe/review.js";
-import { parseRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
+import { parseRepositoryConfig, readCommittedRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
 import { FAMILY_CONTRACTS } from "../core/contracts.js";
 import { assertRemediationBindings } from "../bin/restore.js";
 import { resolveSpawnExecutable, shellRunsSameExecutable } from "../core/executable.js";
@@ -546,15 +546,23 @@ describe("end to end — a merge is refused through the real CLI", () => {
         assert.equal(observe(4).out.review_ready, true);
       } finally { cleanupProject(u); }
     }
-    // `verify_scope: "integration"`: slice observation never runs the verify, and a merge runs it only once every slice
-    // is merged. A second, unmerged slice defers it, replay included; the last merge executes it rather than reusing.
-    for (const [name, additionalSlices, runs] of [
-      ["deferred", [{ id: "be-other", stack: "backend", paths: ["src/other/"], depends_on: [], acceptance: ["AC2"], test_plan: [] }], ""],
-      ["last", [], "x"],
+    // `verify_scope: "integration"`: no slice observation, merge, replay, or base sync runs the verify -- not even the
+    // last merge, so a base sync after it no longer costs a second CI run. Step 5's test-verifier observation runs it
+    // once, on the integration head, and publication requires it there; a failure on a clean tree qualifies a
+    // remediation, and an unavailable verify (its configured exit, or no exit status at all) refuses.
+    for (const [name, additionalSlices, exit, then = "", config = {}] of [
+      ["deferred", [{ id: "be-other", stack: "backend", paths: ["src/other/"], depends_on: [], acceptance: ["AC2"], test_plan: [] }], null],
+      ["synced", [], 0],
+      ["failing", [], 3],
+      ["dirtying", [], 3, "require('fs').appendFileSync('src/app/thing.ts','dirty');"],
+      ["unavailable", [], 75],
+      ["timeout", [], 0, "setTimeout(()=>{},20000);", { verify_timeout_ms: 1500 }],
     ]) {
       const count = (operator) => join(operator, "verify-count");
-      const s = upToReview(`verify-scope-${name}`, undefined, { sliceVerify: true, additionalSlices, verifyConfig: { verify_scope: "integration" },
-        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x')"` });
+      const s = upToReview(`verify-scope-${name}`, undefined, { sliceVerify: true, additionalSlices,
+        verifyConfig: { verify_scope: "integration", verify_unavailable_exit: 75, ...config },
+        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x');${then}${then.startsWith("setTimeout") ? "" : `process.exit(${exit ?? 0})`}"` });
+      const runs = () => (existsSync(count(s.operator)) ? readFileSync(count(s.operator), "utf8") : "");
       try {
         assert.equal(JSON.parse(readFileSync(join(s.runDir, "evidence", "be-thing.json"), "utf8")).repository_verify, null, name);
         const mergeCommit = mergeIntoFeature(s.repo);
@@ -562,8 +570,88 @@ describe("end to end — a merge is refused through the real CLI", () => {
           const merged = factory(s.repo, ["slice", RUN, "be-thing", "merged", "--merge-commit", mergeCommit, "--now", NOW(at)]);
           assert.equal(merged.ok, true, `${name}: ${merged.stderr}`);
         }
-        assert.equal(existsSync(count(s.operator)) ? readFileSync(count(s.operator), "utf8") : "", runs, name);
-        assert.equal(existsSync(join(s.runDir, "evidence", "test-verifier.json")), runs !== "", name);
+        assert.deepEqual([runs(), existsSync(join(s.runDir, "evidence", "test-verifier.json"))], ["", false], `${name}: no merge runs the verify`);
+        if (exit === null) continue;
+        if (name === "synced") {
+          git(s.repo, "checkout", "-q", "main");
+          writeFileSync(join(s.repo, "src", "app", "upstream.ts"), "upstream\n");
+          // Another package at the same commit with the same configured command: the directory alone differs.
+          mkdirSync(join(s.repo, "pkg"));
+          writeFileSync(join(s.repo, "pkg", ".factory.json"), readFileSync(join(s.repo, ".factory.json")));
+          git(s.repo, "add", "-A");
+          git(s.repo, "commit", "-q", "-m", "main moved");
+          git(s.repo, "checkout", "-q", "feature");
+          git(s.repo, "merge", "-q", "--no-ff", "--no-edit", "main");
+          assert.equal(factory(s.repo, ["terminal", RUN, "needs-human", "--reason", "sync with main", "--now", NOW(6)]).ok, true);
+          const synced = factory(s.repo, ["sync-base", RUN, "--merge-commit", git(s.repo, "rev-parse", "HEAD"), "--reason", "main moved", "--now", NOW(7)]);
+          assert.equal(synced.ok, true, synced.stderr);
+          assert.equal(runs(), "", "a base sync after the last merge runs no verify");
+          assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
+          const resumed = factory(s.repo, ["resume", RUN, "--session", "driver", "--now", NOW(8)]);
+          assert.equal(resumed.ok, true, resumed.stderr);
+          const elsewhere = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", "pkg", "--base", runJson(s.runDir).base_syncs.at(-1).base,
+            "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
+          assert.match(elsewhere.stderr ?? "", /integration worktree mismatch/u, "the Step 5 verify runs only in the integration worktree");
+          // Another spelling of the integration worktree (an ignored link to it) is accepted, and its evidence records
+          // the canonical path, so publication's as-recorded comparison still matches.
+          symlinkSync(".", join(s.repo, "alias"));
+          writeFileSync(join(s.repo, ".git", "info", "exclude"), "alias\n", { flag: "a" });
+        }
+        const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", name === "synced" ? "alias" : ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
+          "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
+        assert.equal(runs(), "x", `${name}: Step 5 runs the verify once, on the integration head`);
+        if (name === "unavailable" || name === "timeout") {
+          assert.equal(observed.ok, false, name);
+          assert.match(observed.stderr, name === "timeout" ? /unavailable for test-verifier attempt 1 \(no exit status\); this is not a review finding/u
+            : /unavailable for test-verifier attempt 1 \(exit 75, its verify_unavailable_exit\); this is not a review finding, so do not review or retry it;/u);
+          continue;
+        }
+        assert.equal(observed.ok, true, observed.stderr);
+        assert.deepEqual([observed.out.repository_verify, observed.out.review_ready], [`exit ${exit}`, exit === 0], name);
+        if (exit === 0) {
+          // Readiness rejects only a recorded failure, so a same-head record missing the verify must be refused by name.
+          // The requirement is the head commit's config: deleting it from the checkout cannot waive it at either gate.
+          const ref = join(s.runDir, "evidence", "test-verifier.json"), green = readFileSync(ref, "utf8");
+          const config = join(s.repo, ".factory.json"), configBytes = readFileSync(config);
+          const withoutVerify = () => { writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), repository_verify: null }, null, 2)); rmSync(config); };
+          const restore = () => { writeFileSync(ref, green); writeFileSync(config, configBytes); };
+          withoutVerify();
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /records no passing configured verify at the integration head/u);
+          restore();
+          writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), worktree: join(s.repo, "pkg") }, null, 2));
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /was observed in .*pkg, not the integration worktree/u,
+            "same commit and command from another directory is not the integration verify");
+          // A recorded path is compared as recorded: one that resolves to the integration worktree only now, through a
+          // link created after observation, is not where the verify ran.
+          const relinked = join(s.operator, "relinked");
+          symlinkSync(JSON.parse(green).worktree, relinked);
+          const viaLink = () => writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), worktree: relinked }, null, 2));
+          viaLink();
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /was observed in .*relinked, not the integration worktree/u);
+          writeFileSync(ref, green);
+          const approved = approveGate(s.repo, "pre_pr", NOW(11));
+          assert.equal(approved.ok, true, approved.stderr);
+          withoutVerify();
+          const pr = (t) => factory(s.repo, ["pr", RUN, "--url", "https://example.test/pr/integration-verify", "--now", NOW(t)]);
+          assert.match(pr(12).stderr ?? "", /records no passing configured verify at the integration head/u);
+          restore();
+          viaLink();
+          assert.match(pr(12).stderr ?? "", /was observed in .*relinked, not the integration worktree/u);
+          writeFileSync(ref, green);
+          const published = pr(13);
+          assert.equal(published.ok, true, published.stderr);
+          continue;
+        }
+        assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
+        const opened = factory(s.repo, ["remediate", RUN, "--finding", "evidence/test-verifier.json", "--path", "src/app/thing.ts",
+          "--reason", "integration verify failed", "--session", "driver", "--now", NOW(10)]);
+        if (name === "dirtying") {
+          // A verify that changed tracked files says nothing about the clean integration head.
+          assert.equal(opened.ok, false);
+          assert.match(opened.stderr, /is not a test-verifier REJECT, a failed post-merge verify/u);
+          continue;
+        }
+        assert.equal(opened.ok, true, `a failed Step 5 verify is a remediation finding: ${opened.stderr}`);
       } finally { cleanupProject(s); }
     }
     // A ratified entry that is the configured verify itself runs once and answers both, bootstrap first, executed as
@@ -637,6 +725,37 @@ describe("end to end — a merge is refused through the real CLI", () => {
         const boots = existsSync(join(row.repo, ".factory", "boots")) ? readFileSync(join(row.repo, ".factory", "boots"), "utf8") : "";
         assert.deepEqual([observed.out.repository_verify, boots], verifies ? ["exit 0", "x"] : ["not run", ""], name);
       } finally { cleanupProject(row); }
+    }
+    // Publication reads the requirement from the head commit at the integration worktree's own path. A configured
+    // worktree can be a tracked subdirectory: its config is the one Step 5 ran, never the root's, and a commit with
+    // none there requires nothing whatever the checkout holds.
+    {
+      const committed = mkdtempSync(join(tmpdir(), "ff-committed-config-"));
+      try {
+        git(committed, "init", "-q", "-b", "main");
+        mkdirSync(join(committed, "app"));
+        writeFileSync(join(committed, ".factory.json"), JSON.stringify({ resolve: "true", verify: "root" }));
+        writeFileSync(join(committed, "app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "app", verify_scope: "integration" }));
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "configs");
+        const head = git(committed, "rev-parse", "HEAD");
+        writeFileSync(join(committed, "app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "edited" }));
+        assert.deepEqual([readCommittedRepositoryConfig(join(committed, "app"), head)?.command, readCommittedRepositoryConfig(join(committed, "app"), head)?.scope],
+          ["app", "integration"], "the subdirectory worktree's committed config, not the root's or the checkout's");
+        assert.equal(readCommittedRepositoryConfig(committed, head).command, "root");
+        // A non-ASCII worktree directory, which git's display format would quote: present is still present.
+        mkdirSync(join(committed, "ünï app"));
+        writeFileSync(join(committed, "ünï app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "ünï", verify_scope: "integration" }));
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "non-ascii");
+        assert.equal(readCommittedRepositoryConfig(join(committed, "ünï app"), git(committed, "rev-parse", "HEAD"))?.command, "ünï");
+        mkdirSync(join(committed, "bare"));
+        writeFileSync(join(committed, "bare", "x"), "x");
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "bare");
+        writeFileSync(join(committed, "bare", ".factory.json"), JSON.stringify({ resolve: "true", verify: "untracked" }));
+        assert.equal(readCommittedRepositoryConfig(join(committed, "bare"), git(committed, "rev-parse", "HEAD")), null);
+      } finally { rmSync(committed, { recursive: true, force: true }); }
     }
     for (const config of [
       { resolve: "true", verify: "true" },

@@ -16,7 +16,7 @@ import { RUN_JSON_LOCK_DIR, withRunJsonLock } from "../core/run-lock.js";
 import { buildEvidence, deriveReviewReady, EVIDENCE_KEYS, LOG_FIELDS, evidenceRef, git, observeAncestry, observeCleanliness, observeTrackedCleanliness, observeWorktree, privilegedPaths, proveInitContainment, resolveWorktree, runBootstrap, unownedPaths } from "../observe/index.js";
 import { identityReason, observeIdentity } from "../observe/identity.js";
 import { assertPublicationReady, assertReviewBinding, isApproving, observeMergeProof, readEvidence, readReview, readValidatorReview, undeliveredHandoffs } from "../observe/review.js";
-import { readRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
+import { readCommittedRepositoryConfig, readRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
 import { archiveReviewAttempt, publishAttemptArchive, qualifyAttemptArchive } from "../state/review-archive.js";
 import { hasRetryGrantTransaction, prepareRetryGrantTransaction, reconcileRetryGrantTransaction } from "../state/retry-grant-transaction.js";
 import { writeProtectedFileAtomic, writeProtectedJsonAtomic } from "../core/atomic-write.js";
@@ -147,7 +147,17 @@ function qualifyFinding(runDir, run, ref, integration) {
     } else if (ref === evidenceRef("test-verifier")) {
       // Only the canonical repository-verify failure, not any test-verifier observation that happened to fail.
       const verify = readRepositoryConfig(integration.worktree, { optional: true });
-      bound = verify !== null && classifyRepositoryVerifyEvidence(runDir, { runId: run.run_id, run, integration, verifyCommand: verify.command,
+      // With `verify_scope: "integration"` that verify ran in Step 5's observation and is its `repository_verify`.
+      const failed = verifyDeferred(verify) && readEvidence(runDir, ref, { runId: run.run_id });
+      if (failed) {
+        const ran = failed.repository_verify;
+        // A verify that dirtied the tree or ran elsewhere says nothing about the clean integration head.
+        bound = failed.subject === "test-verifier" && failed.commit === head && failed.status === "completed"
+          && failed.worktree_clean === true && failed.diff_observed === true && failed.base_ref === branchPoint(run)
+          && resolve(failed.worktree) === resolve(integration.worktree)
+          && ran?.cmd === verify.command && ran.observed === true
+          && Number.isInteger(ran.exit) && ran.exit !== 0 && ran.exit !== verify.unavailableExit;
+      } else bound = verify !== null && classifyRepositoryVerifyEvidence(runDir, { runId: run.run_id, run, integration, verifyCommand: verify.command,
         unavailableExit: verify.unavailableExit }).kind === "failed";
     } else if (ref === "reviews/implementation-validator.json") {
       // The canonical validator review, never the free-form `run.validator.report` path, which is not run-local.
@@ -397,6 +407,14 @@ function integrationHead(repo, run) {
   return { worktree, commit: observeWorktree(worktree, run.branch, { ref: run.branch }).commit };
 }
 
+// The configured verify command when the config committed at `head` -- the commit the evidence is checked against, never
+// the checkout -- sets `verify_scope: "integration"`, else null. A config absent from that commit requires nothing.
+function integrationScopeCommand(repo, run, head) {
+  const { worktree } = integrationHead(repo, run);
+  const verify = readCommittedRepositoryConfig(worktree, head);
+  return verifyDeferred(verify) ? { command: verify.command, worktree: realpathSync(worktree) } : null;
+}
+
 function requireIntegrationWorktree(repo, run, suppliedWorktree) {
   let repository;
   let committed;
@@ -601,9 +619,11 @@ function sameTree(worktree, left, right) {
 // also requires `shellRunsSameExecutable` for the first word. The shared run executes those words as argv.
 const PLAIN_COMMAND = /^(?![^ ]*=)[\w./:@%+,=-]+(?: [\w./:@%+,=-]+)*$/u;
 
-// Instruction, not enforcement: `verify_scope: "integration"` runs the post-merge verify only once every slice is
-// merged. Gate 3 requires every slice merged, so publication still waits on that verify; only the intermediate runs go.
-const verifyDeferred = (run, verify) => verify?.scope === "integration" && !run.slices.every((slice) => slice.status === "merged");
+// `verify_scope: "integration"`: no merge, merge replay, or base sync runs the verify. Step 5's test-verifier observation
+// runs it once on the integration head instead, so a base sync after the last merge no longer costs a second run.
+// Enforcement stays where it was: publication needs that observation review_ready at the head, and a failing verify
+// makes it not review_ready.
+const verifyDeferred = (verify) => verify?.scope === "integration";
 
 function reusableSliceVerify({ runDir, runId, ref, worktree, mergeCommit, command }) {
   let evidence;
@@ -657,7 +677,7 @@ async function verifyRecordedMerge({ repo, runDir, runId, mergeCommit, sliceEvid
     }
     throw error;
   }
-  if (verify === null || verifyDeferred(run, verify)) return null;
+  if (verify === null || verifyDeferred(verify)) return null;
   const reused = sliceEvidenceRef && reusableSliceVerify({ runDir, runId, ref: sliceEvidenceRef,
     worktree: integration.worktree, mergeCommit, command: verify.command });
   return runRepositoryVerifyAttempts({ repo, runDir, runId, run, mergeCommit, verify, integration, reused });
@@ -721,6 +741,7 @@ const HANDLERS = {
       assertPublicationReady({
         runDir, state: nextState, runId, repo,
         observeHead: () => integrationHead(repo, nextState).commit,
+        integrationVerify: (head) => integrationScopeCommand(repo, nextState, head),
       });
     });
 
@@ -1034,7 +1055,7 @@ const HANDLERS = {
       if (error instanceof RepositoryConfigError) refuse(`factory config entry 'verify' unavailable: ${error.message}`);
       throw error;
     }
-    let classified = verify && !verifyDeferred(run, verify)
+    let classified = verify && !verifyDeferred(verify)
       && classifyRepositoryVerifyEvidence(runDir, { runId, run, integration, verifyCommand: verify.command, unavailableExit: verify.unavailableExit });
     // A crash between the record and the verify leaves no evidence, or readable evidence for an earlier head; neither
     // judged this merge. Unreadable evidence stays unknown and never re-executes.
@@ -1206,7 +1227,7 @@ const HANDLERS = {
           }
           throw error;
         }
-        if (verify !== null && !verifyDeferred(current, verify)) {
+        if (verify !== null && !verifyDeferred(verify)) {
           const classified = classifyRepositoryVerifyEvidence(runDir, {
             runId, run: current, integration, verifyCommand: verify.command, unavailableExit: verify.unavailableExit,
           });
@@ -1378,7 +1399,7 @@ const HANDLERS = {
     const repo = resolve(flags.repo ?? process.cwd());
     const run = readRun(runDir);
     const integration = flags.repositoryVerify ? requireIntegrationWorktree(repo, run, flags.worktree) : null;
-    const worktree = integration?.worktree ?? resolveWorktree(repo, flags.worktree);
+    let worktree = integration?.worktree ?? resolveWorktree(repo, flags.worktree);
     if (!worktree) throw new CliError(`worktree '${flags.worktree}' is not inside the repository`);
 
     let repositoryVerify = null;
@@ -1435,15 +1456,21 @@ const HANDLERS = {
         + `expected ${JSON.stringify(slice.test_plan)}; received ${JSON.stringify(flags.testCmd)}`,
       );
     }
-    // A slice also runs the configured repository `verify`, read from its own committed config (#372).
-    let sliceVerify = null;
-    if (slice) {
-      try { sliceVerify = readRepositoryConfig(worktree, { optional: true }); } catch (error) {
+    // The configured repository `verify`, read from the observed tree's own committed config. A slice runs it (#372);
+    // with `verify_scope: "integration"` only Step 5's test-verifier observation does, on the integration head.
+    const integrationStage = subject === "test-verifier" && !flags.repositoryVerify;
+    let observedVerify = null;
+    if (slice || integrationStage) {
+      try { observedVerify = readRepositoryConfig(worktree, { optional: true }); } catch (error) {
         if (error instanceof RepositoryConfigError) throw new CliError(error.message);
         throw error;
       }
-      if (sliceVerify?.scope === "integration") sliceVerify = null;
+      if (observedVerify && (observedVerify.scope === "integration") !== integrationStage) observedVerify = null;
     }
+    // Enforcement (false green): another directory at the same commit can configure the same command and run a
+    // different suite, so the Step 5 verify runs only in the recorded integration worktree, and its evidence records
+    // that worktree's canonical path, which publication compares as recorded rather than re-resolving it later.
+    if (integrationStage && observedVerify) worktree = requireIntegrationWorktree(repo, run, flags.worktree).worktree;
     const skipReason = slice && slice.test_plan.length === 0
       ? `test_plan for '${subject}' was approved empty at slices-seed`
       : null;
@@ -1457,15 +1484,20 @@ const HANDLERS = {
       testCommand: flags.repositoryVerify ? repositoryVerify.command : flags.testCmd ? flags.testCmd.split(" ").filter(Boolean) : null,
       skipReason, shellCommand: flags.repositoryVerify === true,
       testTimeoutMs: flags.repositoryVerify ? repositoryVerify.timeoutMs : undefined,
-      repositoryVerify: sliceVerify && { command: sliceVerify.command, timeoutMs: sliceVerify.timeoutMs,
-        prepare: () => bootstrapBeforeVerify(worktree, sliceVerify, "slice observation") },
-      testIsVerify: Boolean(sliceVerify && flags.testCmd === sliceVerify.command && PLAIN_COMMAND.test(flags.testCmd)
+      repositoryVerify: observedVerify && { command: observedVerify.command, timeoutMs: observedVerify.timeoutMs,
+        prepare: () => bootstrapBeforeVerify(worktree, observedVerify, integrationStage ? "integration observation" : "slice observation") },
+      testIsVerify: Boolean(observedVerify && flags.testCmd === observedVerify.command && PLAIN_COMMAND.test(flags.testCmd)
         && shellRunsSameExecutable(flags.testCmd.split(" ")[0], { cwd: worktree })),
     });
     // Instruction delivered as a refusal, not a false-green guard (the evidence is already not review_ready): a verify
-    // that could not run is no finding about the slice, and reviewing it as one spends a retry on unchanged work.
-    if (sliceVerify?.unavailableExit !== undefined && evidence.repository_verify?.exit === sliceVerify.unavailableExit) {
-      throw new CliError(`factory config entry 'verify' was unavailable for slice '${subject}' attempt ${attempt} (exit ${sliceVerify.unavailableExit}, its verify_unavailable_exit); this is not a review finding, so do not review or retry the slice; observe it again once the verify can run, or park the run needs-human.`);
+    // that could not run is no finding about the work, and reviewing it as one spends a retry on unchanged work.
+    // A verify that ran has a log; one skipped after a failing test or a bootstrap refusal has none.
+    const ran = observedVerify ? evidence.repository_verify : null;
+    const noStatus = ran?.exit === null && typeof ran.log_path === "string";
+    if (noStatus || (observedVerify?.unavailableExit !== undefined && ran?.exit === observedVerify.unavailableExit)) {
+      const what = slice ? `slice '${subject}'` : subject;
+      const why = noStatus ? "no exit status" : `exit ${observedVerify.unavailableExit}, its verify_unavailable_exit`;
+      throw new CliError(`factory config entry 'verify' was unavailable for ${what} attempt ${attempt} (${why}); this is not a review finding, so do not review or retry ${slice ? "the slice" : "it"}; observe it again once the verify can run, or park the run needs-human.`);
     }
     return emit(flags, {
       run_id: runId, subject, evidence_ref: evidenceRef(subject),
@@ -1612,6 +1644,7 @@ const HANDLERS = {
         assertPublicationReady({
           runDir, state: nextState, runId, repo,
           observeHead: () => integrationHead(repo, nextState).commit,
+          integrationVerify: (head) => integrationScopeCommand(repo, nextState, head),
         });
       });
     }
