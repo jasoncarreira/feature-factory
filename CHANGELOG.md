@@ -3,6 +3,21 @@
 Repository-only change record. Every package is pre-1.0 and, from 0.7.0, releases in lockstep: one
 version across the workspace, with each adapter pinning the exact factory version it ships beside.
 
+## 0.15.1
+
+- **`verify_scope: "integration"` verifies once, at Step 5, instead of at the last merge.** Merges, merge
+  replays and base syncs no longer run the configured `verify`. Step 5's `test-verifier` observation runs it on
+  the integration head and records it as `repository_verify`. A run that syncs with its PR base after the last
+  merge now costs one verify (a full CI run, for a CI-backed `verify`) instead of two. The acceptance tests
+  Step 5 commits are now covered too. A `test-verifier` reject-and-revise loop re-runs the verify on each new
+  head (#422).
+- **Publication binds that verify to the head and the worktree.** Under integration scope, Gate 3 and PR
+  recording require a passing `repository_verify` for the configured command, taken from the `.factory.json`
+  committed at the head (not the checkout), observed in the recorded integration worktree, and compared by its
+  recorded canonical path. A failing Step 5 verify on a clean, completed observation qualifies a remediation
+  slice. One that ran but has no exit status, such as its timeout, refuses as unavailable, as its
+  `verify_unavailable_exit` does (#422).
+
 ## 0.15.0
 
 A simplification release: the driver contract gets shorter, one specialist and one CLI command go away, and
