@@ -3,7 +3,7 @@
 // Every verdict therefore names the commit it judged, preventing approval against a
 // different commit, a divergent merged tree, or a stale validator head. Each is the
 // same defect: a judgement detached from its subject.
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isAbsolute, sep } from "node:path";
 import { deriveReviewReady, EVIDENCE_DIR, EVIDENCE_KEYS, evidenceRef, git, observeAncestry } from "./index.js";
@@ -347,10 +347,10 @@ export function assertPublicationReady({ runDir, state, runId, observeHead, inte
   if (required !== null && !(ran?.cmd === required.command && ran.observed === true && ran.exit === 0)) {
     refuse(`${ref} records no passing configured verify at the integration head, which verify_scope "integration" requires`);
   }
-  // The same command at the same commit can run a different suite in another directory.
-  const real = (path) => { try { return realpathSync(path); } catch { return null; } };
-  if (required !== null && (real(evidence.worktree) === null || real(evidence.worktree) !== real(required.worktree))) {
-    refuse(`${ref} was observed in ${evidence.worktree}, not the integration worktree`);
+  // The same command at the same commit can run a different suite in another directory. The recorded path is compared
+  // as recorded: re-resolving it now would answer where it points today, not where the verify ran.
+  if (required !== null && evidence.worktree !== required.worktree) {
+    refuse(`${ref} was observed in ${evidence.worktree}, not the integration worktree ${required.worktree}; observe it again there`);
   }
   return { head, tested: evidence.commit };
 }

@@ -412,7 +412,7 @@ function integrationHead(repo, run) {
 function integrationScopeCommand(repo, run, head) {
   const { worktree } = integrationHead(repo, run);
   const verify = readCommittedRepositoryConfig(worktree, head);
-  return verifyDeferred(verify) ? { command: verify.command, worktree } : null;
+  return verifyDeferred(verify) ? { command: verify.command, worktree: realpathSync(worktree) } : null;
 }
 
 function requireIntegrationWorktree(repo, run, suppliedWorktree) {
@@ -1399,7 +1399,7 @@ const HANDLERS = {
     const repo = resolve(flags.repo ?? process.cwd());
     const run = readRun(runDir);
     const integration = flags.repositoryVerify ? requireIntegrationWorktree(repo, run, flags.worktree) : null;
-    const worktree = integration?.worktree ?? resolveWorktree(repo, flags.worktree);
+    let worktree = integration?.worktree ?? resolveWorktree(repo, flags.worktree);
     if (!worktree) throw new CliError(`worktree '${flags.worktree}' is not inside the repository`);
 
     let repositoryVerify = null;
@@ -1468,8 +1468,9 @@ const HANDLERS = {
       if (observedVerify && (observedVerify.scope === "integration") !== integrationStage) observedVerify = null;
     }
     // Enforcement (false green): another directory at the same commit can configure the same command and run a
-    // different suite, so the Step 5 verify runs only in the recorded integration worktree.
-    if (integrationStage && observedVerify) requireIntegrationWorktree(repo, run, flags.worktree);
+    // different suite, so the Step 5 verify runs only in the recorded integration worktree, and its evidence records
+    // that worktree's canonical path, which publication compares as recorded rather than re-resolving it later.
+    if (integrationStage && observedVerify) worktree = requireIntegrationWorktree(repo, run, flags.worktree).worktree;
     const skipReason = slice && slice.test_plan.length === 0
       ? `test_plan for '${subject}' was approved empty at slices-seed`
       : null;

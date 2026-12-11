@@ -592,8 +592,12 @@ describe("end to end — a merge is refused through the real CLI", () => {
           const elsewhere = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", "pkg", "--base", runJson(s.runDir).base_syncs.at(-1).base,
             "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
           assert.match(elsewhere.stderr ?? "", /integration worktree mismatch/u, "the Step 5 verify runs only in the integration worktree");
+          // Another spelling of the integration worktree (an ignored link to it) is accepted, and its evidence records
+          // the canonical path, so publication's as-recorded comparison still matches.
+          symlinkSync(".", join(s.repo, "alias"));
+          writeFileSync(join(s.repo, ".git", "info", "exclude"), "alias\n", { flag: "a" });
         }
-        const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
+        const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", name === "synced" ? "alias" : ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
           "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
         assert.equal(runs(), "x", `${name}: Step 5 runs the verify once, on the integration head`);
         if (name === "unavailable" || name === "timeout") {
@@ -617,6 +621,13 @@ describe("end to end — a merge is refused through the real CLI", () => {
           writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), worktree: join(s.repo, "pkg") }, null, 2));
           assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /was observed in .*pkg, not the integration worktree/u,
             "same commit and command from another directory is not the integration verify");
+          // A recorded path is compared as recorded: one that resolves to the integration worktree only now, through a
+          // link created after observation, is not where the verify ran.
+          const relinked = join(s.operator, "relinked");
+          symlinkSync(JSON.parse(green).worktree, relinked);
+          const viaLink = () => writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), worktree: relinked }, null, 2));
+          viaLink();
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /was observed in .*relinked, not the integration worktree/u);
           writeFileSync(ref, green);
           const approved = approveGate(s.repo, "pre_pr", NOW(11));
           assert.equal(approved.ok, true, approved.stderr);
@@ -624,6 +635,9 @@ describe("end to end — a merge is refused through the real CLI", () => {
           const pr = (t) => factory(s.repo, ["pr", RUN, "--url", "https://example.test/pr/integration-verify", "--now", NOW(t)]);
           assert.match(pr(12).stderr ?? "", /records no passing configured verify at the integration head/u);
           restore();
+          viaLink();
+          assert.match(pr(12).stderr ?? "", /was observed in .*relinked, not the integration worktree/u);
+          writeFileSync(ref, green);
           const published = pr(13);
           assert.equal(published.ok, true, published.stderr);
           continue;
