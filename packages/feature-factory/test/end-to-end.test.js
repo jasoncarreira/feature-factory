@@ -548,17 +548,20 @@ describe("end to end — a merge is refused through the real CLI", () => {
     }
     // `verify_scope: "integration"`: no slice observation, merge, replay, or base sync runs the verify -- not even the
     // last merge, so a base sync after it no longer costs a second CI run. Step 5's test-verifier observation runs it
-    // once, on the integration head; a failure there qualifies a remediation, and an unavailable verify refuses.
-    for (const [name, additionalSlices, exit] of [
+    // once, on the integration head, and publication requires it there; a failure on a clean tree qualifies a
+    // remediation, and an unavailable verify (its configured exit, or no exit status at all) refuses.
+    for (const [name, additionalSlices, exit, then = "", config = {}] of [
       ["deferred", [{ id: "be-other", stack: "backend", paths: ["src/other/"], depends_on: [], acceptance: ["AC2"], test_plan: [] }], null],
       ["synced", [], 0],
       ["failing", [], 3],
+      ["dirtying", [], 3, "require('fs').appendFileSync('src/app/thing.ts','dirty');"],
       ["unavailable", [], 75],
+      ["timeout", [], 0, "setTimeout(()=>{},20000);", { verify_timeout_ms: 1500 }],
     ]) {
       const count = (operator) => join(operator, "verify-count");
       const s = upToReview(`verify-scope-${name}`, undefined, { sliceVerify: true, additionalSlices,
-        verifyConfig: { verify_scope: "integration", verify_unavailable_exit: 75 },
-        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x');process.exit(${exit ?? 0})"` });
+        verifyConfig: { verify_scope: "integration", verify_unavailable_exit: 75, ...config },
+        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x');${then}${then.startsWith("setTimeout") ? "" : `process.exit(${exit ?? 0})`}"` });
       const runs = () => (existsSync(count(s.operator)) ? readFileSync(count(s.operator), "utf8") : "");
       try {
         assert.equal(JSON.parse(readFileSync(join(s.runDir, "evidence", "be-thing.json"), "utf8")).repository_verify, null, name);
@@ -587,17 +590,40 @@ describe("end to end — a merge is refused through the real CLI", () => {
         const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
           "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
         assert.equal(runs(), "x", `${name}: Step 5 runs the verify once, on the integration head`);
-        if (exit === 75) {
-          assert.equal(observed.ok, false);
-          assert.match(observed.stderr, /unavailable for test-verifier attempt 1 \(exit 75, its verify_unavailable_exit\); this is not a review finding, so do not review or retry it;/u);
+        if (name === "unavailable" || name === "timeout") {
+          assert.equal(observed.ok, false, name);
+          assert.match(observed.stderr, name === "timeout" ? /unavailable for test-verifier attempt 1 \(no exit status\); this is not a review finding/u
+            : /unavailable for test-verifier attempt 1 \(exit 75, its verify_unavailable_exit\); this is not a review finding, so do not review or retry it;/u);
           continue;
         }
         assert.equal(observed.ok, true, observed.stderr);
         assert.deepEqual([observed.out.repository_verify, observed.out.review_ready], [`exit ${exit}`, exit === 0], name);
-        if (exit === 0) continue;
+        if (exit === 0) {
+          // Readiness rejects only a recorded failure, so a same-head record missing the verify must be refused by name.
+          const ref = join(s.runDir, "evidence", "test-verifier.json"), green = readFileSync(ref, "utf8");
+          const withoutVerify = () => writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), repository_verify: null }, null, 2));
+          withoutVerify();
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /records no passing configured verify at the integration head/u);
+          writeFileSync(ref, green);
+          const approved = approveGate(s.repo, "pre_pr", NOW(11));
+          assert.equal(approved.ok, true, approved.stderr);
+          withoutVerify();
+          const pr = (t) => factory(s.repo, ["pr", RUN, "--url", "https://example.test/pr/integration-verify", "--now", NOW(t)]);
+          assert.match(pr(12).stderr ?? "", /records no passing configured verify at the integration head/u);
+          writeFileSync(ref, green);
+          const published = pr(13);
+          assert.equal(published.ok, true, published.stderr);
+          continue;
+        }
         assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
         const opened = factory(s.repo, ["remediate", RUN, "--finding", "evidence/test-verifier.json", "--path", "src/app/thing.ts",
           "--reason", "integration verify failed", "--session", "driver", "--now", NOW(10)]);
+        if (name === "dirtying") {
+          // A verify that changed tracked files says nothing about the clean integration head.
+          assert.equal(opened.ok, false);
+          assert.match(opened.stderr, /is not a test-verifier REJECT, a failed post-merge verify/u);
+          continue;
+        }
         assert.equal(opened.ok, true, `a failed Step 5 verify is a remediation finding: ${opened.stderr}`);
       } finally { cleanupProject(s); }
     }

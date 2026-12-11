@@ -151,7 +151,11 @@ function qualifyFinding(runDir, run, ref, integration) {
       const failed = verifyDeferred(verify) && readEvidence(runDir, ref, { runId: run.run_id });
       if (failed) {
         const ran = failed.repository_verify;
-        bound = failed.subject === "test-verifier" && failed.commit === head && ran?.cmd === verify.command && ran.observed === true
+        // A verify that dirtied the tree or ran elsewhere says nothing about the clean integration head.
+        bound = failed.subject === "test-verifier" && failed.commit === head && failed.status === "completed"
+          && failed.worktree_clean === true && failed.diff_observed === true && failed.base_ref === branchPoint(run)
+          && resolve(failed.worktree) === resolve(integration.worktree)
+          && ran?.cmd === verify.command && ran.observed === true
           && Number.isInteger(ran.exit) && ran.exit !== 0 && ran.exit !== verify.unavailableExit;
       } else bound = verify !== null && classifyRepositoryVerifyEvidence(runDir, { runId: run.run_id, run, integration, verifyCommand: verify.command,
         unavailableExit: verify.unavailableExit }).kind === "failed";
@@ -401,6 +405,12 @@ function integrationHead(repo, run) {
   const worktree = resolveWorktree(repo, run.worktree);
   if (!worktree) throw new CliError(`integration worktree '${run.worktree}' is not observable`);
   return { worktree, commit: observeWorktree(worktree, run.branch, { ref: run.branch }).commit };
+}
+
+// The configured verify command when the integration head's own config sets `verify_scope: "integration"`, else null.
+function integrationScopeCommand(repo, run) {
+  const verify = readRepositoryConfig(integrationHead(repo, run).worktree, { optional: true });
+  return verifyDeferred(verify) ? verify.command : null;
 }
 
 function requireIntegrationWorktree(repo, run, suppliedWorktree) {
@@ -729,6 +739,7 @@ const HANDLERS = {
       assertPublicationReady({
         runDir, state: nextState, runId, repo,
         observeHead: () => integrationHead(repo, nextState).commit,
+        integrationVerify: () => integrationScopeCommand(repo, nextState),
       });
     });
 
@@ -1474,9 +1485,13 @@ const HANDLERS = {
     });
     // Instruction delivered as a refusal, not a false-green guard (the evidence is already not review_ready): a verify
     // that could not run is no finding about the work, and reviewing it as one spends a retry on unchanged work.
-    if (observedVerify?.unavailableExit !== undefined && evidence.repository_verify?.exit === observedVerify.unavailableExit) {
+    // A verify that ran has a log; one skipped after a failing test or a bootstrap refusal has none.
+    const ran = observedVerify ? evidence.repository_verify : null;
+    const noStatus = ran?.exit === null && typeof ran.log_path === "string";
+    if (noStatus || (observedVerify?.unavailableExit !== undefined && ran?.exit === observedVerify.unavailableExit)) {
       const what = slice ? `slice '${subject}'` : subject;
-      throw new CliError(`factory config entry 'verify' was unavailable for ${what} attempt ${attempt} (exit ${observedVerify.unavailableExit}, its verify_unavailable_exit); this is not a review finding, so do not review or retry ${slice ? "the slice" : "it"}; observe it again once the verify can run, or park the run needs-human.`);
+      const why = noStatus ? "no exit status" : `exit ${observedVerify.unavailableExit}, its verify_unavailable_exit`;
+      throw new CliError(`factory config entry 'verify' was unavailable for ${what} attempt ${attempt} (${why}); this is not a review finding, so do not review or retry ${slice ? "the slice" : "it"}; observe it again once the verify can run, or park the run needs-human.`);
     }
     return emit(flags, {
       run_id: runId, subject, evidence_ref: evidenceRef(subject),
@@ -1623,6 +1638,7 @@ const HANDLERS = {
         assertPublicationReady({
           runDir, state: nextState, runId, repo,
           observeHead: () => integrationHead(repo, nextState).commit,
+          integrationVerify: () => integrationScopeCommand(repo, nextState),
         });
       });
     }

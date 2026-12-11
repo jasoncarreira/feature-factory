@@ -1417,9 +1417,10 @@ describe("ceiling — scope cannot grow without editing this file", () => {
     // 6745 -> 6240: the post-merge test-only repair journal and `factory reverify-repair` are retired. No run in 87
     // across combine, trellis and mimirbot ever wrote a journal; remediation slices carry every post-merge fix
     // through review instead. `observe/repair-record.js` and `observe/repair-reverification.js` go with it.
-    // 6240 -> 6251: under `verify_scope: "integration"` the verify moves from the last merge to Step 5's test-verifier
-    // observation, so a base sync after the last merge no longer costs a second CI run; its failure qualifies a remediation.
-    assert.equal(total, 6251, "integration verify at Step 5: 6251 production lines");
+    // 6240 -> 6274: under `verify_scope: "integration"` the verify moves from the last merge to Step 5's test-verifier
+    // observation, so a base sync after the last merge no longer costs a second CI run. Publication requires it passed
+    // at the head, a failure on a clean tree qualifies a remediation, and a verify with no exit status is unavailable.
+    assert.equal(total, 6274, "integration verify at Step 5: 6274 production lines");
     // **How this number may move.** An operator authorization recorded in the issue body, written before the
     // run starts, permits the raise to land in the same change as the work it serves. The requirement was never
     // that a raise occupy its own pull request -- separation was a proxy for deliberateness, and the issue body

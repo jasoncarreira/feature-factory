@@ -258,7 +258,7 @@ function pathsChanged(worktree, from, to, options) {
 //
 // `observeHead` is injected so this module does not need to know how a worktree is
 // resolved; it returns the integration branch's currently observed commit, or null.
-export function assertPublicationReady({ runDir, state, runId, observeHead }) {
+export function assertPublicationReady({ runDir, state, runId, observeHead, integrationVerify = () => null }) {
   const refuse = (message) => { throw new Error(`this run is not publishable: ${message}`); };
 
   if (state.status === "needs-human") {
@@ -339,6 +339,13 @@ export function assertPublicationReady({ runDir, state, runId, observeHead }) {
   }
   if (evidence.commit !== head) {
     refuse(`${ref} tested ${String(evidence.commit).slice(0, 12)} but the integration head is ${head.slice(0, 12)}`);
+  }
+  // Enforcement (false green): with `verify_scope: "integration"` the configured verify runs nowhere but this
+  // observation, and readiness only rejects a recorded failure, so a missing verify must be refused by name.
+  const command = integrationVerify();
+  const ran = evidence.repository_verify;
+  if (command !== null && !(ran?.cmd === command && ran.observed === true && ran.exit === 0)) {
+    refuse(`${ref} records no passing configured verify at the integration head, which verify_scope "integration" requires`);
   }
   return { head, tested: evidence.commit };
 }

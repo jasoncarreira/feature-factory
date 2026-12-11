@@ -276,15 +276,17 @@ instead of running it locally. Two optional keys exist for that, and the script 
 instruction: the factory cannot see inside the script, so what makes its exit honest is the script's own work.
 
 - `verify_unavailable_exit` names the exit status that means "CI could not be reached or did not run", as
-  distinct from "the tests failed". At slice observation it refuses without spending the slice's attempt; after
-  a merge it takes the unavailable path, one more execution and then an orderly stop that a later invocation
-  reconciles. Pick a status the suite never exits with on its own; `75` (`EX_TEMPFAIL`) is the usual choice.
-- `verify_scope: "integration"` skips the verify at slice observation and runs it once, after the merge that
-  integrates the last slice, so a run costs one CI run instead of one per slice and merge. Each slice still runs
-  its ratified `test_plan` locally. A slice that breaks something only the full suite covers is then found after
-  review, at the top, where it becomes a remediation slice or parks the run.
+  distinct from "the tests failed". At slice or Step 5 observation it refuses without spending an attempt, as a
+  verify with no exit status (its timeout) does; after a merge it takes the unavailable path, one more execution
+  and then an orderly stop that a later invocation reconciles. Pick a status the suite never exits with on its own; `75` (`EX_TEMPFAIL`) is the usual choice.
+- `verify_scope: "integration"` skips the verify at slice observation, merges and base syncs, and runs it once
+  in Step 5's `test-verifier` observation on the integration head, so a run costs one CI run instead of one per
+  slice and merge, and a sync with the PR base after the last merge adds none. Publication requires that run to
+  have passed at the published head. Each slice still runs its ratified `test_plan` locally. A slice that breaks
+  something only the full suite covers is then found at Step 5, where it becomes a remediation slice or parks
+  the run.
 
-The script must report on the exact commit it was given. It runs with `HEAD` at the slice or merge commit, and the
+The script must report on the exact commit it was given. It runs with `HEAD` at the slice, merge, or integration-head commit, and the
 sandbox's push URL is the operator checkout's real remote, so it can push `HEAD` to a branch only it uses, wait for
 the required checks on that commit's sha, exit `0` only when every one passed, and delete the branch. Waiting on
 "the latest run for the branch" instead of the run for that sha can report a stale green, which is the one way
