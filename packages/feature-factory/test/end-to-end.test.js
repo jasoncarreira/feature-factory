@@ -546,15 +546,20 @@ describe("end to end — a merge is refused through the real CLI", () => {
         assert.equal(observe(4).out.review_ready, true);
       } finally { cleanupProject(u); }
     }
-    // `verify_scope: "integration"`: slice observation never runs the verify, and a merge runs it only once every slice
-    // is merged. A second, unmerged slice defers it, replay included; the last merge executes it rather than reusing.
-    for (const [name, additionalSlices, runs] of [
-      ["deferred", [{ id: "be-other", stack: "backend", paths: ["src/other/"], depends_on: [], acceptance: ["AC2"], test_plan: [] }], ""],
-      ["last", [], "x"],
+    // `verify_scope: "integration"`: no slice observation, merge, replay, or base sync runs the verify -- not even the
+    // last merge, so a base sync after it no longer costs a second CI run. Step 5's test-verifier observation runs it
+    // once, on the integration head; a failure there qualifies a remediation, and an unavailable verify refuses.
+    for (const [name, additionalSlices, exit] of [
+      ["deferred", [{ id: "be-other", stack: "backend", paths: ["src/other/"], depends_on: [], acceptance: ["AC2"], test_plan: [] }], null],
+      ["synced", [], 0],
+      ["failing", [], 3],
+      ["unavailable", [], 75],
     ]) {
       const count = (operator) => join(operator, "verify-count");
-      const s = upToReview(`verify-scope-${name}`, undefined, { sliceVerify: true, additionalSlices, verifyConfig: { verify_scope: "integration" },
-        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x')"` });
+      const s = upToReview(`verify-scope-${name}`, undefined, { sliceVerify: true, additionalSlices,
+        verifyConfig: { verify_scope: "integration", verify_unavailable_exit: 75 },
+        verify: (operator) => `node -e "require('fs').appendFileSync('${count(operator)}','x');process.exit(${exit ?? 0})"` });
+      const runs = () => (existsSync(count(s.operator)) ? readFileSync(count(s.operator), "utf8") : "");
       try {
         assert.equal(JSON.parse(readFileSync(join(s.runDir, "evidence", "be-thing.json"), "utf8")).repository_verify, null, name);
         const mergeCommit = mergeIntoFeature(s.repo);
@@ -562,8 +567,38 @@ describe("end to end — a merge is refused through the real CLI", () => {
           const merged = factory(s.repo, ["slice", RUN, "be-thing", "merged", "--merge-commit", mergeCommit, "--now", NOW(at)]);
           assert.equal(merged.ok, true, `${name}: ${merged.stderr}`);
         }
-        assert.equal(existsSync(count(s.operator)) ? readFileSync(count(s.operator), "utf8") : "", runs, name);
-        assert.equal(existsSync(join(s.runDir, "evidence", "test-verifier.json")), runs !== "", name);
+        assert.deepEqual([runs(), existsSync(join(s.runDir, "evidence", "test-verifier.json"))], ["", false], `${name}: no merge runs the verify`);
+        if (exit === null) continue;
+        if (name === "synced") {
+          git(s.repo, "checkout", "-q", "main");
+          writeFileSync(join(s.repo, "src", "app", "upstream.ts"), "upstream\n");
+          git(s.repo, "add", "-A");
+          git(s.repo, "commit", "-q", "-m", "main moved");
+          git(s.repo, "checkout", "-q", "feature");
+          git(s.repo, "merge", "-q", "--no-ff", "--no-edit", "main");
+          assert.equal(factory(s.repo, ["terminal", RUN, "needs-human", "--reason", "sync with main", "--now", NOW(6)]).ok, true);
+          const synced = factory(s.repo, ["sync-base", RUN, "--merge-commit", git(s.repo, "rev-parse", "HEAD"), "--reason", "main moved", "--now", NOW(7)]);
+          assert.equal(synced.ok, true, synced.stderr);
+          assert.equal(runs(), "", "a base sync after the last merge runs no verify");
+          assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
+          const resumed = factory(s.repo, ["resume", RUN, "--session", "driver", "--now", NOW(8)]);
+          assert.equal(resumed.ok, true, resumed.stderr);
+        }
+        const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
+          "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
+        assert.equal(runs(), "x", `${name}: Step 5 runs the verify once, on the integration head`);
+        if (exit === 75) {
+          assert.equal(observed.ok, false);
+          assert.match(observed.stderr, /unavailable for test-verifier attempt 1 \(exit 75, its verify_unavailable_exit\); this is not a review finding, so do not review or retry it;/u);
+          continue;
+        }
+        assert.equal(observed.ok, true, observed.stderr);
+        assert.deepEqual([observed.out.repository_verify, observed.out.review_ready], [`exit ${exit}`, exit === 0], name);
+        if (exit === 0) continue;
+        assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
+        const opened = factory(s.repo, ["remediate", RUN, "--finding", "evidence/test-verifier.json", "--path", "src/app/thing.ts",
+          "--reason", "integration verify failed", "--session", "driver", "--now", NOW(10)]);
+        assert.equal(opened.ok, true, `a failed Step 5 verify is a remediation finding: ${opened.stderr}`);
       } finally { cleanupProject(s); }
     }
     // A ratified entry that is the configured verify itself runs once and answers both, bootstrap first, executed as
