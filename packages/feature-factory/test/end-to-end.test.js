@@ -600,17 +600,20 @@ describe("end to end — a merge is refused through the real CLI", () => {
         assert.deepEqual([observed.out.repository_verify, observed.out.review_ready], [`exit ${exit}`, exit === 0], name);
         if (exit === 0) {
           // Readiness rejects only a recorded failure, so a same-head record missing the verify must be refused by name.
+          // The requirement is the head commit's config: deleting it from the checkout cannot waive it at either gate.
           const ref = join(s.runDir, "evidence", "test-verifier.json"), green = readFileSync(ref, "utf8");
-          const withoutVerify = () => writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), repository_verify: null }, null, 2));
+          const config = join(s.repo, ".factory.json"), configBytes = readFileSync(config);
+          const withoutVerify = () => { writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), repository_verify: null }, null, 2)); rmSync(config); };
+          const restore = () => { writeFileSync(ref, green); writeFileSync(config, configBytes); };
           withoutVerify();
           assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /records no passing configured verify at the integration head/u);
-          writeFileSync(ref, green);
+          restore();
           const approved = approveGate(s.repo, "pre_pr", NOW(11));
           assert.equal(approved.ok, true, approved.stderr);
           withoutVerify();
           const pr = (t) => factory(s.repo, ["pr", RUN, "--url", "https://example.test/pr/integration-verify", "--now", NOW(t)]);
           assert.match(pr(12).stderr ?? "", /records no passing configured verify at the integration head/u);
-          writeFileSync(ref, green);
+          restore();
           const published = pr(13);
           assert.equal(published.ok, true, published.stderr);
           continue;

@@ -16,7 +16,7 @@ import { RUN_JSON_LOCK_DIR, withRunJsonLock } from "../core/run-lock.js";
 import { buildEvidence, deriveReviewReady, EVIDENCE_KEYS, LOG_FIELDS, evidenceRef, git, observeAncestry, observeCleanliness, observeTrackedCleanliness, observeWorktree, privilegedPaths, proveInitContainment, resolveWorktree, runBootstrap, unownedPaths } from "../observe/index.js";
 import { identityReason, observeIdentity } from "../observe/identity.js";
 import { assertPublicationReady, assertReviewBinding, isApproving, observeMergeProof, readEvidence, readReview, readValidatorReview, undeliveredHandoffs } from "../observe/review.js";
-import { readRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
+import { parseRepositoryConfig, readRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
 import { archiveReviewAttempt, publishAttemptArchive, qualifyAttemptArchive } from "../state/review-archive.js";
 import { hasRetryGrantTransaction, prepareRetryGrantTransaction, reconcileRetryGrantTransaction } from "../state/retry-grant-transaction.js";
 import { writeProtectedFileAtomic, writeProtectedJsonAtomic } from "../core/atomic-write.js";
@@ -407,9 +407,16 @@ function integrationHead(repo, run) {
   return { worktree, commit: observeWorktree(worktree, run.branch, { ref: run.branch }).commit };
 }
 
-// The configured verify command when the integration head's own config sets `verify_scope: "integration"`, else null.
-function integrationScopeCommand(repo, run) {
-  const verify = readRepositoryConfig(integrationHead(repo, run).worktree, { optional: true });
+// The configured verify command when the config committed at `head` -- the commit the evidence is checked against, never
+// the checkout -- sets `verify_scope: "integration"`, else null. A config absent from that commit requires nothing.
+function integrationScopeCommand(repo, run, head) {
+  const { worktree } = integrationHead(repo, run);
+  const listed = git(worktree, ["ls-tree", "--name-only", head, "--", ".factory.json"]);
+  if (!listed.ok) throw new CliError(`could not list .factory.json at ${head}`);
+  if (!listed.stdout.trim()) return null;
+  const shown = git(worktree, ["show", `${head}:.factory.json`]);
+  if (!shown.ok) throw new CliError(`could not read .factory.json at ${head}`);
+  const verify = parseRepositoryConfig(shown.stdout);
   return verifyDeferred(verify) ? verify.command : null;
 }
 
@@ -739,7 +746,7 @@ const HANDLERS = {
       assertPublicationReady({
         runDir, state: nextState, runId, repo,
         observeHead: () => integrationHead(repo, nextState).commit,
-        integrationVerify: () => integrationScopeCommand(repo, nextState),
+        integrationVerify: (head) => integrationScopeCommand(repo, nextState, head),
       });
     });
 
@@ -1638,7 +1645,7 @@ const HANDLERS = {
         assertPublicationReady({
           runDir, state: nextState, runId, repo,
           observeHead: () => integrationHead(repo, nextState).commit,
-          integrationVerify: () => integrationScopeCommand(repo, nextState),
+          integrationVerify: (head) => integrationScopeCommand(repo, nextState, head),
         });
       });
     }
