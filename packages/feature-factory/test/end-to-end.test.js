@@ -19,7 +19,7 @@ import { GATE_NAMES, nextAction, validateRun } from "../state/index.js";
 // convenience of its own coverage.
 import { GATE_KEYS, VALIDATOR_KEYS } from "../state/schema.js";
 import { assertPublicationReady, REVIEW_KEYS } from "../observe/review.js";
-import { parseRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
+import { parseRepositoryConfig, readCommittedRepositoryConfig, RepositoryConfigError } from "../observe/repository-config.js";
 import { FAMILY_CONTRACTS } from "../core/contracts.js";
 import { assertRemediationBindings } from "../bin/restore.js";
 import { resolveSpawnExecutable, shellRunsSameExecutable } from "../core/executable.js";
@@ -701,6 +701,31 @@ describe("end to end — a merge is refused through the real CLI", () => {
         const boots = existsSync(join(row.repo, ".factory", "boots")) ? readFileSync(join(row.repo, ".factory", "boots"), "utf8") : "";
         assert.deepEqual([observed.out.repository_verify, boots], verifies ? ["exit 0", "x"] : ["not run", ""], name);
       } finally { cleanupProject(row); }
+    }
+    // Publication reads the requirement from the head commit at the integration worktree's own path. A configured
+    // worktree can be a tracked subdirectory: its config is the one Step 5 ran, never the root's, and a commit with
+    // none there requires nothing whatever the checkout holds.
+    {
+      const committed = mkdtempSync(join(tmpdir(), "ff-committed-config-"));
+      try {
+        git(committed, "init", "-q", "-b", "main");
+        mkdirSync(join(committed, "app"));
+        writeFileSync(join(committed, ".factory.json"), JSON.stringify({ resolve: "true", verify: "root" }));
+        writeFileSync(join(committed, "app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "app", verify_scope: "integration" }));
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "configs");
+        const head = git(committed, "rev-parse", "HEAD");
+        writeFileSync(join(committed, "app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "edited" }));
+        assert.deepEqual([readCommittedRepositoryConfig(join(committed, "app"), head)?.command, readCommittedRepositoryConfig(join(committed, "app"), head)?.scope],
+          ["app", "integration"], "the subdirectory worktree's committed config, not the root's or the checkout's");
+        assert.equal(readCommittedRepositoryConfig(committed, head).command, "root");
+        mkdirSync(join(committed, "bare"));
+        writeFileSync(join(committed, "bare", "x"), "x");
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "bare");
+        writeFileSync(join(committed, "bare", ".factory.json"), JSON.stringify({ resolve: "true", verify: "untracked" }));
+        assert.equal(readCommittedRepositoryConfig(join(committed, "bare"), git(committed, "rev-parse", "HEAD")), null);
+      } finally { rmSync(committed, { recursive: true, force: true }); }
     }
     for (const config of [
       { resolve: "true", verify: "true" },
