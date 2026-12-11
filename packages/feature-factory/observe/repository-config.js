@@ -100,10 +100,12 @@ export function readRepositoryConfig(worktree, { optional = false } = {}) {
 export function readCommittedRepositoryConfig(worktree, commit) {
   const prefix = git(worktree, ["rev-parse", "--show-prefix"]);
   if (!prefix.ok) throw new RepositoryConfigError(`could not locate .factory.json for ${commit}`);
-  const path = `${prefix.stdout.trim()}.factory.json`;
-  const listed = git(worktree, ["ls-tree", "--full-tree", "--name-only", commit, "--", path]);
+  // Literal throughout: the prefix verbatim but for its terminator, a literal pathspec, and NUL-delimited output,
+  // because a display-formatted name quotes non-ASCII and would read a committed config as absent.
+  const path = `${prefix.stdout.replace(/\n$/u, "")}.factory.json`;
+  const listed = git(worktree, ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", "--name-only", commit, "--", path]);
   if (!listed.ok) throw new RepositoryConfigError(`could not list ${path} at ${commit}`);
-  if (listed.stdout.trim() !== path) return null;
+  if (listed.stdout !== `${path}\0`) return null;
   const shown = git(worktree, ["show", `${commit}:${path}`]);
   if (!shown.ok) throw new RepositoryConfigError(`could not read ${path} at ${commit}`);
   return parseRepositoryConfig(shown.stdout);

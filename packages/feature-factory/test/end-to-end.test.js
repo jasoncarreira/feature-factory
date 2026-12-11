@@ -719,6 +719,12 @@ describe("end to end — a merge is refused through the real CLI", () => {
         assert.deepEqual([readCommittedRepositoryConfig(join(committed, "app"), head)?.command, readCommittedRepositoryConfig(join(committed, "app"), head)?.scope],
           ["app", "integration"], "the subdirectory worktree's committed config, not the root's or the checkout's");
         assert.equal(readCommittedRepositoryConfig(committed, head).command, "root");
+        // A non-ASCII worktree directory, which git's display format would quote: present is still present.
+        mkdirSync(join(committed, "ünï app"));
+        writeFileSync(join(committed, "ünï app", ".factory.json"), JSON.stringify({ resolve: "true", verify: "ünï", verify_scope: "integration" }));
+        git(committed, "add", "-A");
+        git(committed, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "-m", "non-ascii");
+        assert.equal(readCommittedRepositoryConfig(join(committed, "ünï app"), git(committed, "rev-parse", "HEAD"))?.command, "ünï");
         mkdirSync(join(committed, "bare"));
         writeFileSync(join(committed, "bare", "x"), "x");
         git(committed, "add", "-A");
