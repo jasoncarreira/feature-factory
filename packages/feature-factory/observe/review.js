@@ -3,7 +3,7 @@
 // Every verdict therefore names the commit it judged, preventing approval against a
 // different commit, a divergent merged tree, or a stale validator head. Each is the
 // same defect: a judgement detached from its subject.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isAbsolute, sep } from "node:path";
 import { deriveReviewReady, EVIDENCE_DIR, EVIDENCE_KEYS, evidenceRef, git, observeAncestry } from "./index.js";
@@ -342,10 +342,15 @@ export function assertPublicationReady({ runDir, state, runId, observeHead, inte
   }
   // Enforcement (false green): with `verify_scope: "integration"` the configured verify runs nowhere but this
   // observation, and readiness only rejects a recorded failure, so a missing verify must be refused by name.
-  const command = integrationVerify(head);
+  const required = integrationVerify(head);
   const ran = evidence.repository_verify;
-  if (command !== null && !(ran?.cmd === command && ran.observed === true && ran.exit === 0)) {
+  if (required !== null && !(ran?.cmd === required.command && ran.observed === true && ran.exit === 0)) {
     refuse(`${ref} records no passing configured verify at the integration head, which verify_scope "integration" requires`);
+  }
+  // The same command at the same commit can run a different suite in another directory.
+  const real = (path) => { try { return realpathSync(path); } catch { return null; } };
+  if (required !== null && (real(evidence.worktree) === null || real(evidence.worktree) !== real(required.worktree))) {
+    refuse(`${ref} was observed in ${evidence.worktree}, not the integration worktree`);
   }
   return { head, tested: evidence.commit };
 }

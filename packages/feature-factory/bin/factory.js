@@ -410,8 +410,9 @@ function integrationHead(repo, run) {
 // The configured verify command when the config committed at `head` -- the commit the evidence is checked against, never
 // the checkout -- sets `verify_scope: "integration"`, else null. A config absent from that commit requires nothing.
 function integrationScopeCommand(repo, run, head) {
-  const verify = readCommittedRepositoryConfig(integrationHead(repo, run).worktree, head);
-  return verifyDeferred(verify) ? verify.command : null;
+  const { worktree } = integrationHead(repo, run);
+  const verify = readCommittedRepositoryConfig(worktree, head);
+  return verifyDeferred(verify) ? { command: verify.command, worktree } : null;
 }
 
 function requireIntegrationWorktree(repo, run, suppliedWorktree) {
@@ -1466,6 +1467,9 @@ const HANDLERS = {
       }
       if (observedVerify && (observedVerify.scope === "integration") !== integrationStage) observedVerify = null;
     }
+    // Enforcement (false green): another directory at the same commit can configure the same command and run a
+    // different suite, so the Step 5 verify runs only in the recorded integration worktree.
+    if (integrationStage && observedVerify) requireIntegrationWorktree(repo, run, flags.worktree);
     const skipReason = slice && slice.test_plan.length === 0
       ? `test_plan for '${subject}' was approved empty at slices-seed`
       : null;

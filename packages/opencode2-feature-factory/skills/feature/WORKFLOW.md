@@ -1828,7 +1828,8 @@ HEAD, a branch name, or an unpersisted variable.
    This Gate 3 observation is always fresh and independent. It uses the existing argv-tokenized
    `--test-cmd` path and overwrites canonical evidence at the current head.
    With `verify_scope: "integration"`, this observation also runs the configured `verify` on the integration head
-   and records it as `repository_verify`. Gate 3 and publication require it to have passed at the head. Route a
+   and records it as `repository_verify`; observe it in `INTEGRATION_WORKTREE`, since any other directory is
+   refused. Gate 3 and publication require it to have passed at the head, in that worktree. Route a
    failure with `--finding evidence/test-verifier.json` (see Post-merge finding routing). An unavailable verify,
    its configured exit or no exit status, refuses the observation instead: observe again once it can run, or park.
 2. `implementation-validator` — the holistic pass across the whole diff, complementing per-slice

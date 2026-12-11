@@ -575,6 +575,9 @@ describe("end to end — a merge is refused through the real CLI", () => {
         if (name === "synced") {
           git(s.repo, "checkout", "-q", "main");
           writeFileSync(join(s.repo, "src", "app", "upstream.ts"), "upstream\n");
+          // Another package at the same commit with the same configured command: the directory alone differs.
+          mkdirSync(join(s.repo, "pkg"));
+          writeFileSync(join(s.repo, "pkg", ".factory.json"), readFileSync(join(s.repo, ".factory.json")));
           git(s.repo, "add", "-A");
           git(s.repo, "commit", "-q", "-m", "main moved");
           git(s.repo, "checkout", "-q", "feature");
@@ -586,6 +589,9 @@ describe("end to end — a merge is refused through the real CLI", () => {
           assert.equal(factory(s.repo, ["lock", RUN, "claim", "--session", "driver", "--branch", "feature"]).ok, true);
           const resumed = factory(s.repo, ["resume", RUN, "--session", "driver", "--now", NOW(8)]);
           assert.equal(resumed.ok, true, resumed.stderr);
+          const elsewhere = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", "pkg", "--base", runJson(s.runDir).base_syncs.at(-1).base,
+            "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
+          assert.match(elsewhere.stderr ?? "", /integration worktree mismatch/u, "the Step 5 verify runs only in the integration worktree");
         }
         const observed = factory(s.repo, ["observe", RUN, "test-verifier", "--worktree", ".", "--base", runJson(s.runDir).base_syncs?.at(-1)?.base ?? runJson(s.runDir).slices[0].base_ref,
           "--test-cmd", PASSING_TEST_COMMAND, "--now", NOW(9)]);
@@ -608,6 +614,10 @@ describe("end to end — a merge is refused through the real CLI", () => {
           withoutVerify();
           assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /records no passing configured verify at the integration head/u);
           restore();
+          writeFileSync(ref, JSON.stringify({ ...JSON.parse(green), worktree: join(s.repo, "pkg") }, null, 2));
+          assert.match(approveGate(s.repo, "pre_pr", NOW(10)).stderr ?? "", /was observed in .*pkg, not the integration worktree/u,
+            "same commit and command from another directory is not the integration verify");
+          writeFileSync(ref, green);
           const approved = approveGate(s.repo, "pre_pr", NOW(11));
           assert.equal(approved.ok, true, approved.stderr);
           withoutVerify();
