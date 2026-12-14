@@ -8,6 +8,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -1894,7 +1895,10 @@ describe("end to end — a merge is refused through the real CLI", () => {
             "--reason", "bounded repair", "--session", "operator", "--now", NOW(7)]);
           assert.equal(collision.ok, false);
           assert.match(collision.stderr, /evidence archive .* conflicts with the live record/u);
-          writeFileSync(evidenceArchivePath, evidenceArchiveBytes);
+          // An archive in another JSON layout than its live record holds the same verdict and still binds the grant.
+          const relaid = Buffer.from(JSON.stringify(JSON.parse(evidenceArchiveBytes.toString("utf8"))));
+          assert.equal(relaid.equals(evidenceArchiveBytes), false, "the relaid archive differs from the live record in bytes");
+          writeFileSync(evidenceArchivePath, relaid);
           publishParkSnapshot(extended);
           const reviewPath = join(extended.runDir, "reviews", "be-thing.json"), reviewBytes = readFileSync(reviewPath);
           writeFileSync(reviewPath, JSON.stringify({ ...JSON.parse(reviewBytes.toString("utf8")), verdict: "APPROVE" }));
@@ -1924,7 +1928,7 @@ describe("end to end — a merge is refused through the real CLI", () => {
           legacyPrior = `${snapshot}.legacy-grant`;
           cpSync(snapshot, legacyPrior, { recursive: true });
           const tornFenceCrash = grantCommitFault(extended.operator, extended.repo, grantArgs, "kill-staging-write");
-          assert.equal(tornFenceCrash.signal, "SIGKILL");
+          assert.equal(tornFenceCrash.signal, "SIGKILL", `the relaid archive still reaches the commit: ${tornFenceCrash.stderr}`);
           const stagingFence = join(dirname(snapshot), `.grant-retry-${RUN}.json.staging`);
           assert.equal(readFileSync(stagingFence, "utf8"), "", "death during staging write leaves a torn unpublished fence");
           const tornRecovery = factory(extended.operator, ["snapshot", RUN]);
@@ -2037,7 +2041,10 @@ describe("end to end — a merge is refused through the real CLI", () => {
           status: "needs-human", reason: "blocked-after-retries", max: scope === "all" ? 3 : 1,
           target: ["running", 2, scope === "slice" ? 1 : 0, null, null], future: ["pending", 1, 0],
         });
-        assert.equal(parked.retry_extensions.at(-1).scope, scope);
+        const audit = parked.retry_extensions.at(-1);
+        const digest = (ref) => `sha256:${createHash("sha256").update(readFileSync(join(extended.runDir, ref))).digest("hex")}`;
+        assert.deepEqual([audit.scope, audit.review_sha256, audit.evidence_sha256], [scope, digest(audit.review_ref), digest(audit.evidence_ref)],
+          "the audit hashes the archive files it names, which restore re-hashes");
         assert.equal(existsSync(join(extended.runDir, "reviews", "be-thing.attempt-1.json")), true);
         assert.equal(existsSync(join(extended.runDir, "evidence", "be-thing.attempt-1.json")), true);
         assert.equal(factory(extended.repo, ["status", RUN]).out.park_snapshot, null, "the pre-grant snapshot is invalidated");
