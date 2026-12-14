@@ -125,6 +125,15 @@ function grantCommitFault(operator, repo, args, mode) {
     '  }',
     '  return originalSync.apply(this, arguments);',
     '};',
+    'const originalRead = fs.readFileSync; let relaid = false;',
+    'fs.readFileSync = function(target) {',
+    '  const bytes = originalRead.apply(this, arguments);',
+    '  if (process.env.FACTORY_GRANT_FAULT === "relay-archive" && !relaid && target === process.env.FACTORY_GRANT_RELAY',
+    '    && new Error().stack.includes("qualifyAttemptArchive")) {',
+    '    relaid = true; originalWrite(target, JSON.stringify(JSON.parse(String(bytes)), null, 4));',
+    '  }',
+    '  return bytes;',
+    '};',
     'const original = promises.rename, originalLstat = promises.lstat;',
     'let postSource = null, postDestination = null;',
     'promises.rename = async function(source, destination) {',
@@ -155,7 +164,7 @@ function grantCommitFault(operator, repo, args, mode) {
   const env = { ...process.env, FACTORY_GRANT_RUN_JSON: join(repo, ".factory", RUN, "run.json"),
     FACTORY_GRANT_FENCE: join(realpathSync(operator), ".factory", ".parked", `.grant-retry-${RUN}.json`),
     FACTORY_GRANT_STAGING: join(realpathSync(operator), ".factory", ".parked", `.grant-retry-${RUN}.json.staging`),
-    FACTORY_GRANT_MARKER: marker, FACTORY_GRANT_FAULT: mode,
+    FACTORY_GRANT_MARKER: marker, FACTORY_GRANT_FAULT: mode, FACTORY_GRANT_RELAY: join(repo, ".factory", RUN, "evidence", "be-thing.attempt-1.json"),
     NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${preload}`].filter(Boolean).join(" ") };
   delete env.FORCE_COLOR;
   const result = spawnSync("node", [CLI, ...args, "--repo", repo, "--json"], { encoding: "utf8", env });
@@ -1900,6 +1909,14 @@ describe("end to end — a merge is refused through the real CLI", () => {
           assert.equal(relaid.equals(evidenceArchiveBytes), false, "the relaid archive differs from the live record in bytes");
           writeFileSync(evidenceArchivePath, relaid);
           publishParkSnapshot(extended);
+          // Relaid again after qualification: the grant committing the qualified digest would fail restore, so it refuses.
+          const relayArgs = ["grant-retry", RUN, "be-thing", "--scope", scope, "--reason", "bounded repair", "--session", "operator", "--now", NOW(7)];
+          const lateRelay = grantCommitFault(extended.operator, extended.repo, relayArgs, "relay-archive");
+          assert.match(lateRelay.stderr, /qualified attempt archives changed before grant-retry commit/u);
+          assert.equal(readFileSync(evidenceArchivePath).equals(relaid), false, "the fault relaid the archive mid-grant");
+          writeFileSync(evidenceArchivePath, relaid);
+          assert.deepEqual([readFileSync(join(extended.runDir, "run.json"), "utf8"), Boolean(factory(extended.repo, ["status", RUN]).out.park_snapshot)],
+            [parkedBefore, true], "the refused grant commits nothing and leaves the prior snapshot usable");
           const reviewPath = join(extended.runDir, "reviews", "be-thing.json"), reviewBytes = readFileSync(reviewPath);
           writeFileSync(reviewPath, JSON.stringify({ ...JSON.parse(reviewBytes.toString("utf8")), verdict: "APPROVE" }));
           const approved = factory(extended.repo, ["grant-retry", RUN, "be-thing", "--scope", scope,
