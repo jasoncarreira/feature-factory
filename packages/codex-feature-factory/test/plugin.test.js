@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { DISABLED_FEATURES, HOME_MARKER, codexArgs, codexMcpServer, configToml, hooksJson, launch, parseArgs, prepareHome, projectMcpServers, resumeCommand, threadId, userSkills } from "../launcher/launch.js";
 import { AGENTS_DIR, decide } from "../hooks/role-guard.js";
 import { parseAgent } from "../hooks/roles.js";
-import { agentToml } from "../scripts/agent-toml.js";
+import { MODELS, agentToml } from "../scripts/agent-toml.js";
 import { tomlValue } from "../launcher/toml.js";
 import { installAgents } from "../launcher/install.js";
 
@@ -72,7 +72,7 @@ describe("Codex plugin contract", () => {
     assert.equal(realpathSync(AGENTS_DIR), realpathSync(fileURLToPath(new URL("agents/", vendored))), "the role guard reads the vendored agents");
 
     // One generated TOML per shared agent: the prefixed name spawn_agent takes, the role's prompt and
-    // effort, and no model, since the shared files name Claude families Codex does not resolve.
+    // effort, and the OpenAI counterpart of its Claude family, which Codex holds fixed for the role.
     const shared = tree(new URL("agents/", factoryRoot)).filter((name) => name.endsWith(".md"));
     assert.equal(shared.length, 10);
     assert.deepEqual(tree(here("agents/")), shared.map((name) => `feature-factory-${name.replace(/\.md$/u, ".toml")}`));
@@ -81,7 +81,8 @@ describe("Codex plugin contract", () => {
       const text = read(`agents/feature-factory-${name.replace(/\.md$/u, ".toml")}`);
       assert.equal(text, agentToml(source, name));
       const agent = parseToml(text);
-      assert.deepEqual(Object.keys(agent), ["name", "description", "model_reasoning_effort", "developer_instructions"], name);
+      assert.deepEqual(Object.keys(agent), ["name", "description", "model", "model_reasoning_effort", "developer_instructions"], name);
+      assert.equal(agent.model, MODELS[fields.model], `${name} runs on its family's counterpart`);
       assert.equal(agent.name, `feature-factory-${fields.name}`);
       assert.equal(agent.developer_instructions, body);
       assert.equal(agent.model_reasoning_effort, fields.effort);
@@ -90,6 +91,12 @@ describe("Codex plugin contract", () => {
     assert.throws(() => parseAgent("---\nname: x\n---\nbody\n"), /must declare `name:` and `tools:`/u);
     assert.throws(() => agentToml("---\nname: x\ndescription: d\ntools: Read\neffort: turbo\n---\nbody\n", "x.md"), /effort 'turbo'/u);
     assert.throws(() => agentToml("---\nname: y\ndescription: d\ntools: Read\n---\nbody\n", "x.md"), /is named 'y'/u);
+    assert.deepEqual(MODELS, { fable: "gpt-6.3-astra", opus: "gpt-6.2-sol", sonnet: "gpt-6.1-terra", haiku: "gpt-6-luna" });
+    assert.throws(() => agentToml("---\nname: x\ndescription: d\ntools: Read\nmodel: gpt-x\n---\nbody\n", "x.md"), /model 'gpt-x', which has no Codex counterpart/u);
+    for (const model of ["inherit", undefined]) {
+      const front = model ? `model: ${model}\n` : "";
+      assert.equal(parseToml(agentToml(`---\nname: x\ndescription: d\ntools: Read\n${front}---\nbody\n`, "x.md")).model, undefined, `${model} runs on the session's model`);
+    }
     assert.equal(tomlValue("a\u007fb\"c\n"), "\"a\\u007fb\\\"c\\n\"", "TOML forbids a raw DEL, which JSON leaves");
   });
 

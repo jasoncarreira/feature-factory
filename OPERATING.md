@@ -589,9 +589,10 @@ agents or plugins reach it. What the launcher puts in the home closes the traps 
 - **The `.factory.json` MCP servers** are translated from `.mcp.json` into the home's config with their tools
   approved, and printed as `mcp_servers`, with `mcp_warnings` as on Claude Code.
 
-Specialists run on the session's model at the effort their files name; the shared files' `opus` and
-`sonnet` are Claude families Codex does not resolve. The homes are kept for `resume`; delete one when its run
-is finished.
+Specialists run at the effort their files name, on the OpenAI counterpart of their Claude family: `opus` is
+`gpt-6.2-sol`, `sonnet` is `gpt-6.1-terra`, `haiku` is `gpt-6-luna` and `fable` is `gpt-6.3-astra`. Codex holds
+a role's model fixed, so `--model` sets only the driver's. The homes are kept for `resume`; delete one when
+its run is finished.
 
 Verified on Codex 0.179.0 with probes rather than a full run: the skill and agents load from a launcher-built
 home, the hook refuses a read-only specialist's `apply_patch` and sees no `agent_type` on the driver's calls,

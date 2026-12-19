@@ -159,7 +159,7 @@ This skill explicitly requires delegation to sub-agents: every canonical special
 dispatch, never work the driver does itself. Each canonical specialist is a Codex agent type this plugin
 installs as `feature-factory-<name>`, so the workflow's `story-writer` is
 `agent_type: "feature-factory-story-writer"`. Its role instructions and reasoning effort come from its
-agent file, and it runs on this session's model. Codex gives a sub-agent this session's tools and
+agent file, and its model is fixed by its agent type. Codex gives a sub-agent this session's tools and
 sandbox; the plugin's role guard, a PreToolUse hook, refuses every delegation tool to every specialist,
 `apply_patch` to a read-only role, and the shell to a role without one. That is a tool rule, not
 read-only file access: the reviewer and validator keep the shell, which they need for tests and their
