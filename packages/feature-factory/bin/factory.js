@@ -1128,8 +1128,10 @@ const HANDLERS = {
       if (!isDeepStrictEqual(observed.review, qualified.review) || !isDeepStrictEqual(observed.evidence, qualified.evidence)) throw new CliError("grant-retry refused because the qualified review or evidence changed");
       const observedReviewArchive = qualifyAttemptArchive(runDir, qualified.slice.review_ref, `slice '${sliceId}' review`);
       const observedEvidenceArchive = qualifyAttemptArchive(runDir, qualified.slice.evidence_ref, `slice '${sliceId}' evidence`);
-      if (!observedReviewArchive.exists || observedReviewArchive.archive !== reviewArchive.archive
-        || !observedEvidenceArchive.exists || observedEvidenceArchive.archive !== evidenceArchive.archive) {
+      // Enforcement: the audit commits the qualified digests, and restore re-hashes the archives, so a layout-only
+      // rewrite after qualification must refuse here rather than commit a digest the archive no longer has.
+      if (!observedReviewArchive.exists || observedReviewArchive.archive !== reviewArchive.archive || observedReviewArchive.digest !== reviewArchive.digest
+        || !observedEvidenceArchive.exists || observedEvidenceArchive.archive !== evidenceArchive.archive || observedEvidenceArchive.digest !== evidenceArchive.digest) {
         throw new CliError(`slice '${sliceId}' qualified attempt archives changed before grant-retry commit`);
       }
     };

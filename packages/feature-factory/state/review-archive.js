@@ -45,13 +45,18 @@ export function qualifyAttemptArchive(runDir, ref, description = "attempt record
   const bytes = readFileSync(source), record = JSON.parse(bytes.toString("utf8"));
   if (!Number.isSafeInteger(record?.attempt) || record.attempt < 1) throw new Error(`${description} does not name a positive attempt`);
   const archive = attemptArchiveRef(ref, record.attempt), target = join(runDir, archive);
+  let archiveBytes = null;
   if (existsSync(target)) {
     const stat = lstatSync(target);
     if (!stat.isFile() || stat.isSymbolicLink() || realpathSync(target) !== resolve(root, archive)) throw new Error(`${description} archive '${archive}' has an unsafe type`);
-    const archiveBytes = readFileSync(target);
-    if (!archiveBytes.equals(bytes) || !isDeepStrictEqual(JSON.parse(archiveBytes.toString("utf8")), record)) throw new Error(`${description} archive '${archive}' conflicts with the live record`);
+    archiveBytes = readFileSync(target);
+    // Enforcement on content: an archive holding a different verdict would bind the grant to an attempt that
+    // did not produce it. Instruction on bytes: archiveReviewAttempt re-serializes, so a live record written in
+    // another layout (a one-line array) differs only in whitespace, which cannot produce a false green.
+    if (!isDeepStrictEqual(JSON.parse(archiveBytes.toString("utf8")), record)) throw new Error(`${description} archive '${archive}' conflicts with the live record`);
   }
-  return { archive, record, bytes, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, exists: existsSync(target) };
+  // The digest is of the file the grant audit names, since restore re-hashes that archive, not the live record.
+  return { archive, record, bytes, digest: `sha256:${createHash("sha256").update(archiveBytes ?? bytes).digest("hex")}`, exists: archiveBytes !== null };
 }
 
 export async function publishAttemptArchive(runDir, qualified) {

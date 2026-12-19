@@ -8,6 +8,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -124,6 +125,15 @@ function grantCommitFault(operator, repo, args, mode) {
     '  }',
     '  return originalSync.apply(this, arguments);',
     '};',
+    'const originalRead = fs.readFileSync; let relaid = false;',
+    'fs.readFileSync = function(target) {',
+    '  const bytes = originalRead.apply(this, arguments);',
+    '  if (process.env.FACTORY_GRANT_FAULT === "relay-archive" && !relaid && target === process.env.FACTORY_GRANT_RELAY',
+    '    && new Error().stack.includes("qualifyAttemptArchive")) {',
+    '    relaid = true; originalWrite(target, JSON.stringify(JSON.parse(String(bytes)), null, 4));',
+    '  }',
+    '  return bytes;',
+    '};',
     'const original = promises.rename, originalLstat = promises.lstat;',
     'let postSource = null, postDestination = null;',
     'promises.rename = async function(source, destination) {',
@@ -154,7 +164,7 @@ function grantCommitFault(operator, repo, args, mode) {
   const env = { ...process.env, FACTORY_GRANT_RUN_JSON: join(repo, ".factory", RUN, "run.json"),
     FACTORY_GRANT_FENCE: join(realpathSync(operator), ".factory", ".parked", `.grant-retry-${RUN}.json`),
     FACTORY_GRANT_STAGING: join(realpathSync(operator), ".factory", ".parked", `.grant-retry-${RUN}.json.staging`),
-    FACTORY_GRANT_MARKER: marker, FACTORY_GRANT_FAULT: mode,
+    FACTORY_GRANT_MARKER: marker, FACTORY_GRANT_FAULT: mode, FACTORY_GRANT_RELAY: join(repo, ".factory", RUN, "evidence", "be-thing.attempt-1.json"),
     NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${preload}`].filter(Boolean).join(" ") };
   delete env.FORCE_COLOR;
   const result = spawnSync("node", [CLI, ...args, "--repo", repo, "--json"], { encoding: "utf8", env });
@@ -1894,8 +1904,19 @@ describe("end to end — a merge is refused through the real CLI", () => {
             "--reason", "bounded repair", "--session", "operator", "--now", NOW(7)]);
           assert.equal(collision.ok, false);
           assert.match(collision.stderr, /evidence archive .* conflicts with the live record/u);
-          writeFileSync(evidenceArchivePath, evidenceArchiveBytes);
+          // An archive in another JSON layout than its live record holds the same verdict and still binds the grant.
+          const relaid = Buffer.from(JSON.stringify(JSON.parse(evidenceArchiveBytes.toString("utf8"))));
+          assert.equal(relaid.equals(evidenceArchiveBytes), false, "the relaid archive differs from the live record in bytes");
+          writeFileSync(evidenceArchivePath, relaid);
           publishParkSnapshot(extended);
+          // Relaid again after qualification: the grant committing the qualified digest would fail restore, so it refuses.
+          const relayArgs = ["grant-retry", RUN, "be-thing", "--scope", scope, "--reason", "bounded repair", "--session", "operator", "--now", NOW(7)];
+          const lateRelay = grantCommitFault(extended.operator, extended.repo, relayArgs, "relay-archive");
+          assert.match(lateRelay.stderr, /qualified attempt archives changed before grant-retry commit/u);
+          assert.equal(readFileSync(evidenceArchivePath).equals(relaid), false, "the fault relaid the archive mid-grant");
+          writeFileSync(evidenceArchivePath, relaid);
+          assert.deepEqual([readFileSync(join(extended.runDir, "run.json"), "utf8"), Boolean(factory(extended.repo, ["status", RUN]).out.park_snapshot)],
+            [parkedBefore, true], "the refused grant commits nothing and leaves the prior snapshot usable");
           const reviewPath = join(extended.runDir, "reviews", "be-thing.json"), reviewBytes = readFileSync(reviewPath);
           writeFileSync(reviewPath, JSON.stringify({ ...JSON.parse(reviewBytes.toString("utf8")), verdict: "APPROVE" }));
           const approved = factory(extended.repo, ["grant-retry", RUN, "be-thing", "--scope", scope,
@@ -1924,7 +1945,7 @@ describe("end to end — a merge is refused through the real CLI", () => {
           legacyPrior = `${snapshot}.legacy-grant`;
           cpSync(snapshot, legacyPrior, { recursive: true });
           const tornFenceCrash = grantCommitFault(extended.operator, extended.repo, grantArgs, "kill-staging-write");
-          assert.equal(tornFenceCrash.signal, "SIGKILL");
+          assert.equal(tornFenceCrash.signal, "SIGKILL", `the relaid archive still reaches the commit: ${tornFenceCrash.stderr}`);
           const stagingFence = join(dirname(snapshot), `.grant-retry-${RUN}.json.staging`);
           assert.equal(readFileSync(stagingFence, "utf8"), "", "death during staging write leaves a torn unpublished fence");
           const tornRecovery = factory(extended.operator, ["snapshot", RUN]);
@@ -2037,7 +2058,10 @@ describe("end to end — a merge is refused through the real CLI", () => {
           status: "needs-human", reason: "blocked-after-retries", max: scope === "all" ? 3 : 1,
           target: ["running", 2, scope === "slice" ? 1 : 0, null, null], future: ["pending", 1, 0],
         });
-        assert.equal(parked.retry_extensions.at(-1).scope, scope);
+        const audit = parked.retry_extensions.at(-1);
+        const digest = (ref) => `sha256:${createHash("sha256").update(readFileSync(join(extended.runDir, ref))).digest("hex")}`;
+        assert.deepEqual([audit.scope, audit.review_sha256, audit.evidence_sha256], [scope, digest(audit.review_ref), digest(audit.evidence_ref)],
+          "the audit hashes the archive files it names, which restore re-hashes");
         assert.equal(existsSync(join(extended.runDir, "reviews", "be-thing.attempt-1.json")), true);
         assert.equal(existsSync(join(extended.runDir, "evidence", "be-thing.attempt-1.json")), true);
         assert.equal(factory(extended.repo, ["status", RUN]).out.park_snapshot, null, "the pre-grant snapshot is invalidated");
