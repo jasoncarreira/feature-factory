@@ -1,0 +1,11 @@
+{
+  "name": "feature-factory",
+  "interface": { "displayName": "feature-factory" },
+  "plugins": [
+    {
+      "name": "feature-factory",
+      "description": "Drive a feature from request to an observed, tested pull request with approval gates and specialist agents.",
+      "source": { "source": "npm", "package": "codex-feature-factory", "version": "0.15.1" }
+    }
+  ]
+}
