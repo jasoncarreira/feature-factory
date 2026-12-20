@@ -25,7 +25,7 @@
 // operator's own sessions, so a run never holds a stale copy of a rotated token.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -101,6 +101,14 @@ export function hooksJson(node = process.execPath, pluginRoot = PLUGIN_ROOT) {
   return { hooks: { PreToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: `${quote(node)} ${quote(join(pluginRoot, "hooks", "role-guard.js"))}`, timeout: 30 }] }] } };
 }
 
+// The home and its files are private: config.toml carries the env and headers of the project's MCP
+// servers, which can be credentials. A create mode does not repair an existing path, so a reused home and
+// each file written here are set to the mode as well.
+function writePrivate(path, text) {
+  writeFileSync(path, text, { mode: 0o600 });
+  chmodSync(path, 0o600);
+}
+
 // Build or refresh a run's Codex home. It refuses the operator's own home, and any non-empty directory
 // this launcher did not build, because it rewrites config.toml, hooks.json and agents/ there.
 export function prepareHome(home, { sourceHome, model, effort, mcpServers = {}, skills = [], pluginRoot = PLUGIN_ROOT, node = process.execPath }) {
@@ -108,8 +116,10 @@ export function prepareHome(home, { sourceHome, model, effort, mcpServers = {}, 
   if (!existsSync(auth)) throw new Error(`no Codex sign-in at ${auth}; run \`codex login\` first`);
   if (existsSync(home) && realpathSync(home) === realpathSync(sourceHome)) throw new Error(`--codex-home ${home} is the operator's own Codex home`);
   if (existsSync(home) && readdirSync(home).length && !existsSync(join(home, HOME_MARKER))) throw new Error(`${home} is not a feature-factory Codex home; choose an empty or new directory`);
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  chmodSync(home, 0o700);
   mkdirSync(join(home, "skills"), { recursive: true });
-  writeFileSync(join(home, HOME_MARKER), "Built by codex-feature-factory's launcher; rewritten on every launch.\n");
+  writePrivate(join(home, HOME_MARKER), "Built by codex-feature-factory's launcher; rewritten on every launch.\n");
   for (const name of ["auth.json", "auth.lock"]) {
     const link = join(home, name);
     if (existsSync(link) || isLink(link)) rmSync(link);
@@ -121,8 +131,8 @@ export function prepareHome(home, { sourceHome, model, effort, mcpServers = {}, 
   symlinkSync(join(pluginRoot, "skills", "feature"), skill, "dir");
   rmSync(join(home, "agents"), { recursive: true, force: true });
   cpSync(join(pluginRoot, "agents"), join(home, "agents"), { recursive: true });
-  writeFileSync(join(home, "hooks.json"), `${JSON.stringify(hooksJson(node, pluginRoot), null, 2)}\n`);
-  writeFileSync(join(home, "config.toml"), configToml({ model, effort, mcpServers, skills }));
+  writePrivate(join(home, "hooks.json"), `${JSON.stringify(hooksJson(node, pluginRoot), null, 2)}\n`);
+  writePrivate(join(home, "config.toml"), configToml({ model, effort, mcpServers, skills }));
   return home;
 }
 
@@ -163,12 +173,16 @@ export function launch(options, pluginRoot = PLUGIN_ROOT) {
   const launchId = randomUUID();
   const home = options.codexHome ?? join(homedir(), ".feature-factory", "codex", launchId);
   const sourceHome = resolve(options.sourceHome ?? process.env.CODEX_HOME ?? join(homedir(), ".codex"));
+  // ENFORCEMENT: each launch writes a transcript of its own, created here and never appended to. The
+  // thread id is read back from it, so an earlier run's `thread.started` in a reused home or `--log` would
+  // otherwise pair this pid with another run and print a resume command for that run.
+  const log = options.log ?? join(home, `run-${launchId}.jsonl`);
+  if (existsSync(log)) throw new Error(`--log ${log} already exists; each launch needs a new transcript`);
   const { servers: mcpServers, warnings } = projectMcpServers(options.cwd);
   prepareHome(home, { sourceHome, model: options.model ?? undefined, effort: options.effort ?? undefined, mcpServers,
     skills: userSkills(options.userHome), pluginRoot });
-  const log = options.log ?? join(home, "run.jsonl");
   mkdirSync(dirname(log), { recursive: true });
-  const fd = openSync(log, "a");
+  const fd = openSync(log, "wx", 0o600);
   try {
     const child = spawn(options.codex, codexArgs(options), { cwd: options.cwd, detached: true, stdio: ["ignore", fd, fd],
       env: { ...process.env, CODEX_HOME: home } });

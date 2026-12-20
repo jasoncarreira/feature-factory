@@ -18,11 +18,12 @@ The launcher builds a Codex home for the run under `~/.feature-factory/codex/<id
 `codex exec --json` detached with `CODEX_HOME` pointing there, waits for the thread id, and prints one line:
 
 ```json
-{"sessionId":"…","pid":12345,"log":"…/run.jsonl","cwd":"…","codexHome":"…","mcp_servers":[],"stop":"kill -TERM -- -12345","resume":"cd … && CODEX_HOME=… codex exec resume --json --dangerously-bypass-hook-trust … <prompt>"}
+{"sessionId":"…","pid":12345,"log":"…/run-<launch id>.jsonl","cwd":"…","codexHome":"…","mcp_servers":[],"stop":"kill -TERM -- -12345","resume":"cd … && CODEX_HOME=… codex exec resume --json --dangerously-bypass-hook-trust … <prompt>"}
 ```
 
 `--model` and `--effort` set the driver's model and reasoning effort, `--codex-home` the run's home and
-`--log` the transcript path. The run needs the `GH_TOKEN` and `FACTORY_PUBLISHING_IDENTITY` its verify and
+`--log` the transcript path, which must not exist yet: each launch writes a transcript of its own, so the
+thread id it reads back is this run's. The run needs the `GH_TOKEN` and `FACTORY_PUBLISHING_IDENTITY` its verify and
 publish commands use in the launcher's environment.
 
 The run never reads `~/.codex`. Its home holds only what the launcher writes, and each setting closes a
@@ -44,7 +45,8 @@ trap found by trying it on Codex 0.179.0:
   repository's `.mcp.json` into the home's config with their tools approved, and printed as `mcp_servers`.
   An entry that matches nothing is printed as `mcp_warnings` and on stderr; the run starts anyway.
 
-A home is kept so the run can be resumed; delete it when the run is finished.
+The home and its files are private (`0700`, `0600`), since `config.toml` carries the MCP servers' env and
+headers. A home is kept so the run can be resumed; delete it when the run is finished.
 
 ## Interactive use
 

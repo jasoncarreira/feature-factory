@@ -164,8 +164,9 @@ describe("Codex plugin contract", () => {
     assert.equal(run({ hook_event_name: "PreToolUse", tool_name: "apply_patch" }).stdout, "");
   });
 
-  it("builds an isolated home that shares sign-in, and launches a detached exec that cannot prompt", () => {
+  it("builds an isolated home that shares sign-in, and launches a detached exec that cannot prompt", async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "ff-codex-launch-")));
+    const umask = process.umask(0o022);
     try {
       const operatorHome = join(dir, "operator-codex"), userHome = join(dir, "user"), repo = join(dir, "repo");
       mkdirSync(operatorHome); mkdirSync(repo);
@@ -207,8 +208,13 @@ describe("Codex plugin contract", () => {
       assert.deepEqual(JSON.parse(readFileSync(join(home, "hooks.json"), "utf8")), hooksJson(process.execPath, pluginRoot));
       assert.doesNotMatch(readFileSync(join(home, "config.toml"), "utf8"), /theirs/u);
       assert.ok(existsSync(join(home, HOME_MARKER)));
-      // Relaunching into the same home refreshes it; a foreign directory and the operator's own home are refused.
+      // Relaunching into the same home refreshes it, private again even after its modes were opened; a
+      // foreign directory and the operator's own home are refused.
+      chmodSync(home, 0o755); chmodSync(join(home, "config.toml"), 0o644);
       prepareHome(home, { sourceHome: operatorHome, pluginRoot });
+      for (const [path, mode] of [[home, 0o700], ...["config.toml", "hooks.json", HOME_MARKER].map((name) => [join(home, name), 0o600])]) {
+        assert.equal(statSync(path).mode & 0o777, mode, `${path} is private`);
+      }
       assert.ok(lstatSync(join(home, "auth.json")).isSymbolicLink());
       const foreign = join(dir, "foreign"); mkdirSync(foreign); writeFileSync(join(foreign, "config.toml"), "");
       assert.throws(() => prepareHome(foreign, { sourceHome: operatorHome, pluginRoot }), /is not a feature-factory Codex home/u);
@@ -221,17 +227,32 @@ describe("Codex plugin contract", () => {
       writeFileSync(stub, `#!/bin/sh\nprintf '%s\\n' "$PWD" "$CODEX_HOME" "$@" > ${JSON.stringify(join(dir, "argv"))}\necho '{"type":"thread.started","thread_id":"T-1"}'\n`);
       chmodSync(stub, 0o755);
       writeFileSync(join(repo, ".factory.json"), JSON.stringify({ resolve: "r", verify: "v", mcp_servers: ["trellis", "a.b"] }));
-      writeFileSync(join(repo, ".mcp.json"), JSON.stringify({ mcpServers: { trellis: { command: "t" }, axb: { command: "x" } } }));
+      writeFileSync(join(repo, ".mcp.json"), JSON.stringify({ mcpServers: { trellis: { command: "t", env: { TOKEN: "synthetic-secret" } }, axb: { command: "x" } } }));
       assert.deepEqual(projectMcpServers(repo).warnings, ["mcp_servers entry 'a.b' matches no server in .mcp.json"]);
       const launchHome = join(dir, "launch-home");
       const handle = launch({ ...parseArgs(["--cwd", repo, "--codex", stub, "--codex-home", launchHome, "--", "x"]), sourceHome: operatorHome, userHome }, pluginRoot);
       assert.equal(handle.stop, `kill -TERM -- -${handle.pid}`);
-      assert.equal(handle.log, join(launchHome, "run.jsonl"));
+      assert.match(handle.log, new RegExp(`^${launchHome}/run-[0-9a-f-]{36}\\.jsonl$`, "u"));
+      assert.equal(await threadId(handle.log, 5000), "T-1");
+      // The secret-bearing config and the transcript are private under a permissive umask.
+      assert.match(readFileSync(join(launchHome, "config.toml"), "utf8"), /synthetic-secret/u);
+      for (const [path, mode] of [[launchHome, 0o700], [join(launchHome, "config.toml"), 0o600], [handle.log, 0o600]]) {
+        assert.equal(statSync(path).mode & 0o777, mode, `${path} is private`);
+      }
+      // A relaunch into the same home whose child never starts a thread reports none, not the first run's;
+      // an existing transcript is refused rather than appended to.
+      const failing = join(dir, "codex-fails");
+      writeFileSync(failing, "#!/bin/sh\nexit 1\n"); chmodSync(failing, 0o755);
+      const again = launch({ ...parseArgs(["--cwd", repo, "--codex", failing, "--codex-home", launchHome, "--", "x"]), sourceHome: operatorHome, userHome }, pluginRoot);
+      assert.notEqual(again.log, handle.log);
+      assert.equal(await threadId(again.log, 500), null);
+      assert.throws(() => launch({ ...parseArgs(["--cwd", repo, "--codex", failing, "--codex-home", launchHome, "--log", handle.log, "--", "x"]), sourceHome: operatorHome, userHome }, pluginRoot),
+        /already exists; each launch needs a new transcript/u);
       assert.deepEqual(handle.mcp_servers, ["trellis"]);
       for (const deadline = Date.now() + 5000; Date.now() < deadline && !existsSync(join(dir, "argv"));) execFileSync("sleep", ["0.1"]);
       const argv = readFileSync(join(dir, "argv"), "utf8").trim().split("\n");
       assert.deepEqual(argv, [repo, launchHome, ...codexArgs({ request: "x", cwd: repo })]);
-      assert.deepEqual(parseToml(readFileSync(join(launchHome, "config.toml"), "utf8")).mcp_servers, { trellis: codexMcpServer({ command: "t" }) });
+      assert.deepEqual(parseToml(readFileSync(join(launchHome, "config.toml"), "utf8")).mcp_servers, { trellis: codexMcpServer({ command: "t", env: { TOKEN: "synthetic-secret" } }) });
       // Without the bundled CLI and agents nothing is started.
       assert.throws(() => launch({ ...parseArgs(["--codex", stub, "--", "x"]), sourceHome: operatorHome }, dir), /no bundled factory CLI or agents/u);
 
@@ -246,7 +267,7 @@ describe("Codex plugin contract", () => {
       assert.equal(readFileSync(join(operatorHome, "agents", "theirs.toml"), "utf8"), "mine");
       assert.equal(readFileSync(join(operatorHome, "config.toml"), "utf8"), "model = \"theirs\"\n");
       assert.ok(!existsSync(join(operatorHome, "hooks.json")), "the hook is printed for the operator to add, never written");
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally { process.umask(umask); rmSync(dir, { recursive: true, force: true }); }
   });
 
   it("reads the thread id Codex assigns from the run's first event", async () => {
