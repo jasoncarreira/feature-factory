@@ -25,7 +25,7 @@
 // operator's own sessions, so a run never holds a stale copy of a rotated token.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmodSync, closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -102,11 +102,14 @@ export function hooksJson(node = process.execPath, pluginRoot = PLUGIN_ROOT) {
 }
 
 // The home and its files are private: config.toml carries the env and headers of the project's MCP
-// servers, which can be credentials. A create mode does not repair an existing path, so a reused home and
-// each file written here are set to the mode as well.
+// servers, which can be credentials. A create mode does not repair an existing path, so the reused home is
+// set to its mode, and each file is a new one, created 0600 beside its target and renamed over it. An
+// in-place rewrite would keep a readable file's mode and the handles already open on it, and a Codex
+// reading the config mid-write would see half of it.
 function writePrivate(path, text) {
-  writeFileSync(path, text, { mode: 0o600 });
-  chmodSync(path, 0o600);
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  writeFileSync(temporary, text, { flag: "wx", mode: 0o600 });
+  renameSync(temporary, path);
 }
 
 // Build or refresh a run's Codex home. It refuses the operator's own home, and any non-empty directory

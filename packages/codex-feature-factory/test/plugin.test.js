@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -211,7 +211,13 @@ describe("Codex plugin contract", () => {
       // Relaunching into the same home refreshes it, private again even after its modes were opened; a
       // foreign directory and the operator's own home are refused.
       chmodSync(home, 0o755); chmodSync(join(home, "config.toml"), 0o644);
-      prepareHome(home, { sourceHome: operatorHome, pluginRoot });
+      const staleConfig = readFileSync(join(home, "config.toml"), "utf8"), staleHandle = openSync(join(home, "config.toml"), "r");
+      prepareHome(home, { sourceHome: operatorHome, mcpServers: { trellis: { command: "t", env: { TOKEN: "synthetic-secret" } } }, pluginRoot });
+      // The refresh replaced the file rather than rewriting it: a handle open on the old one still reads
+      // the old contents, never the new credentials.
+      try { assert.equal(readFileSync(staleHandle, "utf8"), staleConfig); } finally { closeSync(staleHandle); }
+      assert.match(readFileSync(join(home, "config.toml"), "utf8"), /synthetic-secret/u);
+      assert.deepEqual(readdirSync(home).filter((name) => name.endsWith(".tmp")), [], "no temporary file is left");
       for (const [path, mode] of [[home, 0o700], ...["config.toml", "hooks.json", HOME_MARKER].map((name) => [join(home, name), 0o600])]) {
         assert.equal(statSync(path).mode & 0o777, mode, `${path} is private`);
       }
