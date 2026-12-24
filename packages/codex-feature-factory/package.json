@@ -1,0 +1,36 @@
+{
+  "name": "codex-feature-factory",
+  "version": "0.15.1",
+  "description": "Codex plugin for feature-factory: the feature skill, the specialist agents, a read-only role guard and the bundled factory CLI.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasoncarreira/feature-factory.git",
+    "directory": "packages/codex-feature-factory"
+  },
+  "keywords": [
+    "codex",
+    "codex-plugin",
+    "feature-factory"
+  ],
+  "files": [
+    ".codex-plugin",
+    "agents",
+    "hooks",
+    "launcher",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync:workflow": "node ../../scripts/sync-workflows.js codex-feature-factory",
+    "vendor": "node scripts/vendor.js",
+    "pretest": "npm run sync:workflow && npm run vendor",
+    "test": "node --test test/*.test.js",
+    "prepack": "npm run sync:workflow && npm run vendor"
+  }
+}

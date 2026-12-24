@@ -107,6 +107,18 @@ dependency to install. Run it interactively as `/feature-factory:feature [--auto
 <request>`, or unattended with the package's `launcher/launch.js`, which starts an isolated, detached
 `claude -p` session; see its [README](packages/claude-code-feature-factory/README.md).
 
+For Codex, unattended:
+
+```sh
+npm install -g codex-feature-factory
+node "$(npm root -g)/codex-feature-factory/launcher/launch.js" --cwd <repo> -- --autonomous <issue-number>
+```
+
+The package bundles its own copy of the factory CLI. The launcher gives each run a Codex home of its
+own, with your sign-in shared and none of your Codex configuration, and starts a detached `codex exec`.
+Interactively, install the plugin from this repository's marketplace and then the specialist agents,
+which a Codex plugin cannot carry; see its [README](packages/codex-feature-factory/README.md).
+
 ## Repository command configuration
 
 A repository operator may provide optional `$O/.factory.json`, where `O` is the physically

@@ -560,6 +560,44 @@ scratch repository completed in four minutes for $4.71: ten foreground dispatche
 (Opus 5.5 for spec, plan and review, Sonnet 5.5 for research, build and test), no permission denials, and a
 published PR. Its plan had one slice, so a parallel wave is not yet verified.
 
+Under Codex, `codex-feature-factory` launches unattended with its own launcher:
+
+```sh
+GH_TOKEN=… FACTORY_PUBLISHING_IDENTITY=<account> \
+  node "$(npm root -g)/codex-feature-factory/launcher/launch.js" --cwd <repo> [--model <model>] -- --autonomous <issue-number>
+```
+
+It builds a Codex home for the run under `~/.feature-factory/codex/`, starts `codex exec --json` detached with
+`CODEX_HOME` pointing there, and prints the thread id, pid, log path, the home, a `stop` command and a
+`resume` command. The run never reads `~/.codex`, so none of your config, profiles, MCP servers, hooks,
+agents or plugins reach it. What the launcher puts in the home closes the traps found on Codex 0.179.0:
+
+- **Sign-in is shared by symlink.** `auth.json` and `auth.lock` link to yours. Codex writes a refreshed
+  token through the link, and the shared lock orders that write with your own sessions, so a run never
+  holds a stale copy of a rotated token. Run `codex login` first if you have not.
+- **`approval_policy = "never"` in config, not `-a never`.** The flag is silently ignored before `exec`.
+- **`sandbox_mode = "danger-full-access"`.** The workspace sandbox refuses `git commit` and the network
+  `gh` needs. As on Claude Code, the run's shell is unrestricted because its commands are the repository's own.
+- **The role guard.** A Codex subagent inherits the session's sandbox and tools, so a PreToolUse hook holds
+  each specialist to its role: no delegation for any of them, no `apply_patch` for a read-only role, and no
+  shell for a role without one. Codex skips an untrusted hook silently, so the launcher passes
+  `--dangerously-bypass-hook-trust`, which concerns hooks only. A resume needs it too; use the printed
+  command.
+- **Your own skills are disabled by path.** Codex reads `~/.agents/skills` whatever `CODEX_HOME` is.
+- **`remote_plugin = false`.** A fresh home otherwise downloads the curated plugin catalog, whose skills
+  and connectors would reach the run.
+- **The `.factory.json` MCP servers** are translated from `.mcp.json` into the home's config with their tools
+  approved, and printed as `mcp_servers`, with `mcp_warnings` as on Claude Code.
+
+Specialists run at the effort their files name, on the OpenAI counterpart of their Claude family: `opus` is
+`gpt-6.2-sol`, `sonnet` is `gpt-6.1-terra`, `haiku` is `gpt-6-luna` and `fable` is `gpt-6.3-astra`. Codex holds
+a role's model fixed, so `--model` sets only the driver's. The homes are kept for `resume`; delete one when
+its run is finished.
+
+Verified on Codex 0.179.0 with probes rather than a full run: the skill and agents load from a launcher-built
+home, the hook refuses a read-only specialist's `apply_patch` and sees no `agent_type` on the driver's calls,
+`CODEX_THREAD_ID` is the thread id, and a run signs in through the symlinks.
+
 The Git credential helper reads the inherited `GH_TOKEN` as its password, while `gh` reads that same
 inherited variable directly. The real identity probe is a read-only network request, so a locally active
 machine account, cached login, or successful `gh auth status` is not a prepared environment. Credential
