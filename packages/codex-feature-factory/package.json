@@ -1,6 +1,6 @@
 {
   "name": "codex-feature-factory",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "Codex plugin for feature-factory: the feature skill, the specialist agents, a read-only role guard and the bundled factory CLI.",
   "type": "module",
   "license": "MIT",

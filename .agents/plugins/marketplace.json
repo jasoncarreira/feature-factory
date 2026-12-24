@@ -5,7 +5,7 @@
     {
       "name": "feature-factory",
       "description": "Drive a feature from request to an observed, tested pull request with approval gates and specialist agents.",
-      "source": { "source": "npm", "package": "codex-feature-factory", "version": "0.15.1" }
+      "source": { "source": "npm", "package": "codex-feature-factory", "version": "0.15.2" }
     }
   ]
 }
