@@ -3,6 +3,26 @@
 Repository-only change record. Every package is pre-1.0 and, from 0.7.0, releases in lockstep: one
 version across the workspace, with each adapter pinning the exact factory version it ships beside.
 
+## 0.15.2
+
+- **A new adapter, `codex-feature-factory`, for Codex 0.179 or newer.** It ships the `feature` skill, the ten
+  specialists as Codex agent types (`feature-factory-<name>`) and a bundled copy of the factory CLI. Each
+  specialist runs on the OpenAI model for its Claude family: `opus` on `gpt-6.2-sol`, `sonnet` on
+  `gpt-6.1-terra`, `haiku` on `gpt-6-luna` and `fable` on `gpt-6.3-astra`. A PreToolUse role guard holds each
+  specialist to its role's tools. It refuses a specialist any delegation, since `[agents] max_depth` is
+  ignored by Codex's V2 multi-agent backend. It also refuses `apply_patch` to a read-only role, and the shell
+  to a role without one (#425).
+- **An unattended launcher for Codex.** `launcher/launch.js` gives each run its own private Codex home. That
+  home shares the operator's sign-in through symlinks, never prompts, and runs without a sandbox, so
+  `git commit` and `gh` work. None of the operator's `~/.codex` configuration, skills or curated plugins
+  reach it. It starts a detached `codex exec` with a transcript of its own and prints the thread id and a
+  resume command. `launcher/install.js` installs the agents for interactive use. It prints the hook entry
+  rather than writing it (#425).
+- **Grant-retry no longer refuses an attempt archive that differs from the live review record only in JSON
+  formatting.** An attempt archive and its live record are now compared by content. Each grant audit's
+  `review_sha256` and `evidence_sha256` is now the digest of the archive it names. A grant refuses if that
+  archive changes after it was checked (#424).
+
 ## 0.15.1
 
 - **`verify_scope: "integration"` verifies once, at Step 5, instead of at the last merge.** Merges, merge

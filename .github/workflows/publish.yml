@@ -8,8 +8,8 @@ name: Publish Package
 #   opencode-feature-factory-v0.3.0
 #   prime-agent-feature-factory-v0.1.0
 #   opencode2-feature-factory-v0.10.17
-#   claude-code-feature-factory-v0.15.1
-#   codex-feature-factory-v0.15.1
+#   claude-code-feature-factory-v0.15.2
+#   codex-feature-factory-v0.15.2
 on:
   push:
     tags:
